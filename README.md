@@ -1,48 +1,62 @@
-# VAX plugin snapshot
+# plugins
 
-Snapshot ngày 09/12/2026: **194 plugin**, gồm **108** từ nguồn movie và **86** từ nguồn xfile.
+Danh mục gồm **194 plugin JavaScript**, được lưu theo snapshot ngày **09/12/2026**:
 
-## Cổng JSON
+- **108** mục trong nhóm `movie`.
+- **86** mục trong nhóm `xfile`.
 
-- Toàn bộ: https://raw.githubusercontent.com/taigametaiwan/vax-plugins/refs/heads/main/plugins.json
-- Nhóm movie: https://raw.githubusercontent.com/taigametaiwan/vax-plugins/refs/heads/main/plugins.movie.json
-- Nhóm xfile: https://raw.githubusercontent.com/taigametaiwan/vax-plugins/refs/heads/main/plugins.xfile.json
+## Danh mục JSON
 
-Trong VAX, mở quản lý nguồn plugin, thêm một trong các URL trên rồi tải lại Kho Plugin. Đây là định dạng danh mục plugin VAX, không phải manifest addon Stremio.
+| Phạm vi | Tệp |
+|---|---|
+| Toàn bộ 194 plugin | [plugins.json](plugins.json) |
+| Nhóm movie | [plugins.movie.json](plugins.movie.json) |
+| Nhóm xfile | [plugins.xfile.json](plugins.xfile.json) |
 
-## Nội dung
+Mỗi danh mục có cấu trúc:
 
-Mỗi mục khai báo id, name, version và scriptUrl trỏ đến file trong chính kho GitHub này. Các file JavaScript nằm dưới plugins/movie và plugins/xfile. Không cần header riêng của kho nguồn để tải những file được công khai tại đây.
+```json
+{
+  "version": 1,
+  "plugins": [
+    {
+      "id": "plugin_id",
+      "name": "Plugin name",
+      "version": "1.0.0",
+      "scriptUrl": "https://example.com/plugin.js"
+    }
+  ]
+}
+```
 
-## Những bản đã loại bỏ thông tin xác thực
+Cổng JSON toàn bộ: https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins.json
 
-Có **18 plugin** được chỉnh ở bản công khai để bỏ cookie, token hoặc chuỗi ký/xác thực nhúng sẵn. Chúng có requiresConfiguration=true và thông báo trong trường info. Xem REDACTIONS.json để biết tên plugin và trường đã loại bỏ; không chứa giá trị gốc. Một số chức năng của các plugin này có thể cần tự cấu hình thông tin được cấp phép.
+Để lấy cổng JSON của từng nhóm, mở tệp danh mục trên GitHub và chọn **Raw**. Dùng URL raw đó trong ứng dụng hỗ trợ giao diện plugin tương ứng. Các tệp được công khai trong kho này có thể tải không cần đăng nhập GitHub.
 
-- plugins/movie/4kmovie.js
-- plugins/movie/dexter.js
-- plugins/movie/sieutamphim.js
-- plugins/movie/hdvnn.js
-- plugins/movie/hoathinh3.js
-- plugins/movie/vaxtv.js
-- plugins/movie/thieunhi.js
-- plugins/movie/tvlive.js
-- plugins/movie/film5.js
-- plugins/movie/vaxlive.js
-- plugins/movie/freereels.js
-- plugins/movie/saigonphim.js
-- plugins/movie/fluxtv.js
-- plugins/movie/supermv.js
-- plugins/movie/cityphim.js
-- plugins/movie/novahd.js
-- plugins/movie/4kav.js
-- plugins/xfile/lovecutes.js
+## Cấu trúc kho
 
-Không đưa cookie, tài khoản, token runtime, thông tin nhận diện engine VAX hay bản ZIP gốc vào kho. Những script không thuộc diện chỉnh sửa được giữ nguyên nội dung snapshot.
+- `plugins/movie/`: các script thuộc nhóm movie.
+- `plugins/xfile/`: các script thuộc nhóm xfile.
+- `INVENTORY.json`: danh sách file, dung lượng và SHA-256 của bản công khai.
+- `SHA256SUMS.txt`: mã kiểm tra từng file.
+- `REDACTIONS.json`: thông tin về các bản đã bỏ chuỗi xác thực nhúng sẵn.
 
-## Phạm vi
+Tên file, định danh và phiên bản trong mã được giữ để nhận diện plugin. Mục `scriptUrl` trong danh mục trỏ đến file tương ứng trong kho này.
 
-Đây là bản lưu mã plugin, không bao gồm phim, ảnh nội dung, model AI hoặc bộ âm thanh. Plugin còn phụ thuộc engine/bridge của VAX và các nguồn bên ngoài; chưa kiểm thử mọi chức năng. Việc tải được script không chứng minh tất cả nguồn đang hoạt động.
+## Các bản cần cấu hình
 
-Nguồn snapshot: danh mục được cung cấp qua https://vkey.vn/movie và https://vkey.vn/xfile. Tên và tác giả trong manifest được giữ khi đọc được bằng phân tích tĩnh. Mã thuộc các tác giả tương ứng; kho này không tự gán một giấy phép mới cho mã bên thứ ba.
+**18 plugin** đã được loại bỏ giá trị cookie, token hoặc chuỗi ký/xác thực nhúng sẵn trước khi công khai. Các mục này có `requiresConfiguration: true` và thông báo trong trường `info`.
 
-Các file JSON đã được kiểm tra số lượng, id duy nhất và đường dẫn; toàn bộ 194 script được phân tích cú pháp mà không thực thi. SHA256SUMS.txt và INVENTORY.json mô tả bản public sau xử lý.
+Xem [REDACTIONS.json](REDACTIONS.json) để biết danh sách cụ thể. Tệp này không chứa giá trị xác thực gốc. Một số chức năng có thể cần người dùng tự cấu hình thông tin được cấp phép.
+
+## Phạm vi sử dụng
+
+Kho chỉ chứa mã plugin và metadata; không bao gồm phim, ảnh nội dung, model AI, bộ âm thanh hoặc dữ liệu tài khoản người dùng.
+
+Plugin có thể phụ thuộc runtime, bridge, website hoặc API riêng. Việc tải được script không đồng nghĩa mọi chức năng đều hoạt động. Chưa kiểm thử toàn bộ nguồn nội dung.
+
+Toàn bộ 194 script đã qua kiểm tra cú pháp mà không thực thi mã tải về. Mã kiểm tra trong inventory áp dụng cho bản công khai sau xử lý; các file văn bản dùng xuống dòng LF.
+
+## Tác giả và giấy phép
+
+Mã thuộc các tác giả tương ứng. Kho này không tự gán giấy phép mới cho mã bên thứ ba; các thông tin tác giả còn trong mã nguồn được giữ nguyên.
