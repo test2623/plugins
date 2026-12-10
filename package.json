@@ -1,0 +1,6 @@
+{
+  "name": "plugin-catalog-tools",
+  "private": true,
+  "scripts": {"catalog": "node scripts/update-catalog.cjs"},
+  "dependencies": {"acorn": "8.19.0"}
+}

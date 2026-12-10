@@ -1,0 +1,45 @@
+name: Update plugin catalogs
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'plugins/**/*.js'
+      - 'scripts/update-catalog.cjs'
+      - 'package*.json'
+      - '.github/workflows/update-catalog.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: plugin-catalog-main
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Generate and publish catalogs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            npm run catalog
+            git add plugins.json plugins.movie.json plugins.xfile.json INVENTORY.json SHA256SUMS.txt REDACTIONS.json
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m 'Update plugin catalogs [skip ci]'
+            if git push origin HEAD:main; then exit 0; fi
+          done
+          echo 'Could not publish catalogs after 3 attempts' >&2
+          exit 1
