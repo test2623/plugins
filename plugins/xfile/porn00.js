@@ -270,14 +270,14 @@ function parseMovieDetail(html, $url) {
             if (jsonObj.video_alt_url && jsonObj.video_alt_url.match(/http|.mp4/)) {
                 stream1 = jsonObj.video_alt_url;
                 streamname1 = "Độ Phân Giải: " + jsonObj.video_alt_url_text;
-                epi.push({ id: stream1 + "#video.m3u8", name: streamname1, slug: "full" });
+                epi.push({ id: stream1, name: streamname1, slug: "full" });
                 stream2 = jsonObj.video_url;
                 streamname2 = "Độ Phân Giải: " + jsonObj.video_url_text;
-                epi.push({ id: stream2 + "#video.m3u8", name: streamname2, slug: "full" });
+                epi.push({ id: stream2, name: streamname2, slug: "full" });
             } else {
                 stream1 = jsonObj.video_url;
                 streamname1 = "Độ Phân Giải: " + jsonObj.video_url_text;
-                epi.push({ id: stream1 + "#video.m3u8", name: streamname1, slug: "full" });
+                epi.push({ id: stream1, name: streamname1, slug: "full" });
             }
         }
         
@@ -314,19 +314,66 @@ function parseMovieDetail(html, $url) {
     }
 }
 
+function porn00Pick(page, key) {
+    try {
+        var m = String(page || "").match(new RegExp(key + "\\s*:\\s*['\"]([^'\"]+)['\"]"));
+        return m ? m[1].replace(/&amp;/g, "&") : "";
+    } catch (e) { return ""; }
+}
+
+function porn00Result(videoUrl) {
+    var u = String(videoUrl || "");
+    var hls = /\.m3u8(\/|\?|#|$)/i.test(u);
+    return JSON.stringify({
+        "url": u,
+        "isEmbed": false,
+        "mimeType": hls ? "application/x-mpegURL" : "video/mp4",
+        "headers": {
+            "Referer": BASEURL + "/",
+            "Origin": BASEURL,
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        },
+        "subtitles": []
+    });
+}
+
 function parseDetailResponse(html, url) {
     try {
+        // 1) Episode id có thể đã là link media trực tiếp (kèm marker #video.m3u8 cũ).
+        var src = String(url || "").split("|")[0];
+        var direct = src.replace(/#.*$/, "");
+        if (/^https?:\/\//i.test(direct) &&
+            (/\.mp4(\/|\?|#|$)/i.test(direct) || /\.m3u8(\/|\?|#|$)/i.test(direct) || /\/get_file\//i.test(direct))) {
+            return porn00Result(direct);
+        }
+
+        // 2) Trang chi tiết: lấy flashvars video_alt_url (720p) / video_url (360p).
+        var page = html ? String(html) : "";
+        if (!page && /^https?:\/\//i.test(url) && typeof httpRequest === "function") {
+            try {
+                var r = httpRequest(url, { method: "GET", headers: {
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                    "Referer": BASEURL + "/"
+                }});
+                page = (typeof r === "string") ? r : (r && r.body != null ? String(r.body) : "");
+            } catch (e) {}
+        }
+        var alt = porn00Pick(page, "video_alt_url");
+        var main = porn00Pick(page, "video_url");
+        var pick = alt || main;
+        if (pick) return porn00Result(pick);
+
+        // 3) Fallback: bóc link get_file .mp4 trong HTML.
+        var mm = page.match(/https?:\/\/[^"'\s\\]+\/get_file\/[^"'\s\\]+\.mp4\/?\?[^"'\s\\]*/i);
+        if (mm) return porn00Result(mm[0]);
+
         return JSON.stringify({
             "url": "",
             "isEmbed": false,
             "mimeType": "video/mp4",
-            "headers": {
-                "Referer": BASEURL,
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            },
+            "headers": { "Referer": BASEURL + "/" },
             "subtitles": []
         });
-        
     } catch (e) {
         log("parseDetailResponse[err]:\n " + e);
         return JSON.stringify({ "url": "", "headers": {} });

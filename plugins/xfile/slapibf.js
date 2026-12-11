@@ -4,7 +4,6 @@
 //   + Cache D1 theo từng nguồn MacCMS
 // Trick: episode.id kết thúc ".html" để native fetch rồi gọi parseDetailResponse
 // =============================================================================
-{
 // ---------- CẤU HÌNH NGUỒN ----------
 var API_BASE  = "https://slapibf.com";
 var API_PATH  = "/api.php/provide/vod/";
@@ -269,14 +268,13 @@ function translateDetail(vod_id, title, description, cacheKey) {
 // =============================================================================
 // MANIFEST
 // =============================================================================
-}
 
 
 function getManifest() {
     return JSON.stringify({
         id: "slapibf",
         name: "Slapibf (CHINA) [XXX]",
-        version: "1.2",
+        version: "1.3",
         baseUrl: API_BASE,
         iconUrl: "https://vaxplugin.alokillgtv.workers.dev/img/icon2/slapibf.png",
         "isAdult": true,

@@ -124,10 +124,10 @@ function getManifest() {
         "isEnabled": true,
         "isAdult": true,
         "adblock": true,
-        "type": "MOVIE",
+        "type": "VIDEO",
         "layoutType": "VERTICAL",
         "subtitleCat": false,
-        "debug": true,
+        "ai": true,
         "playerType": "exoplayer"
     });
 }

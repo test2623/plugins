@@ -285,6 +285,27 @@ function parseSearchResponse(html) {
     }
 }
 
+// Chọn source MP4 tốt nhất từ khối .video-js. KHÔNG mặc định 2160p vì CDN
+// (fpvcdn/ahcdn) hay trả 410 Gone cho bản 4K (tuỳ vùng/thiết bị) → chọn 1080/720/480 trước.
+function pick4kSource(sourceHtml) {
+    var arr = [], re = /<source\b[^>]*>/gi, m;
+    var src = String(sourceHtml || "");
+    while ((m = re.exec(src)) !== null) {
+        var tag = m[0];
+        var u = tag.match(/\bsrc=["']([^"']+)["']/i);
+        if (!u) continue;
+        var l = tag.match(/\blabel=["']([^"']+)["']/i);
+        arr.push({ url: u[1], label: l ? l[1] : "" });
+    }
+    var order = ["1080", "720", "480", "360", "2160"];
+    for (var i = 0; i < order.length; i++) {
+        for (var j = 0; j < arr.length; j++) {
+            if (String(arr[j].label).indexOf(order[i]) > -1) return arr[j].url;
+        }
+    }
+    return arr.length ? arr[0].url : "";
+}
+
 function parseMovieDetail(html, url) {
     var lurl = "";
     var limg = "";
@@ -312,20 +333,11 @@ function parseMovieDetail(html, url) {
         var sourcevd = _$(html).find(".video-js").html();
         var regvid = /src=["']([^"']+)["'][^>]+label=["']([^"']+)["']/g;
         var epi = [];
-        var stream = "";
-        var number = 0;
         if (sourcevd) {
             for (const match of sourcevd.matchAll(regvid)) {
-                number++;
                 var link = match[1];
                 var type = match[2];
-                if (number == 1) {
-                    stream = link;
-                }
-                if (type.indexOf("2160") > -1) {
-                    stream = link;
-                }
-                epi.push({ id: link + "#video.m3u8", name: "Độ Phân Giải " + type, slug: lname ? lname.replace(/\s/g, "_") : "" });
+                epi.push({ id: link, name: "Độ Phân Giải " + type, slug: lname ? lname.replace(/\s/g, "_") : "" });
             }
         }
         servers.push({
@@ -399,31 +411,16 @@ function parseDetailResponse(html, url) {
     try {
         console.log("parseDetailResponse: " + url)
         var sourcevd = _$(html).find(".video-js").html();
-        var regvid = /src=["']([^"']+)["'][^>]+label=["']([^"']+)["']/g;
-        var epi = [];
-        var stream = url;
-        var number = 0;
-
-        if (sourcevd) {
-            for (const match of sourcevd.matchAll(regvid)) {
-                number++;
-                var link = match[1];
-                var type = match[2];
-                if (number == 1) {
-                    stream = link;
-                }
-                if (type.indexOf("2160") > -1) {
-                    stream = link;
-                }
-            }
-        }
-        log("Đang phát: " + url)
+        // Chọn 1080/720/480 trước, 2160p để cuối (hay bị CDN trả 410).
+        var stream = pick4kSource(sourcevd) || url;
+        log("Đang phát: " + stream)
         return JSON.stringify({
             "url": stream,
             "isEmbed": false,
             "mimeType": "video/mp4",
             "headers": {
-                "Referer": BASEURL,
+                "Referer": BASEURL + "/",
+                "Origin": BASEURL,
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
             },
             "subtitles": []

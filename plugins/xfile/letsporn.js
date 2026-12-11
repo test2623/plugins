@@ -1,12 +1,33 @@
 
 BASEURL = "https://letsporn.com";
 // https://www.xxxfiles.com/favicon-32x32.png
+
+// Bóc link media (get_file...mp4 / m3u8) từ HTML trang chi tiết.
+// Site mới bỏ flashvars video_alt_url, nhúng thẳng /get_file/1/<hash>/.../NNNNN.mp4/?v-acctoken=...
+function _lpMedias(html) {
+    var seen = {}, out = [], m;
+    var re = /https?:\/\/[^"'\s<>]+\.(?:mp4|m3u8)(?:\/[^"'\s<>]*|\?[^"'\s<>]*)?/gi;
+    var src = String(html || "");
+    while ((m = re.exec(src)) !== null) {
+        var u = m[0].replace(/&amp;/g, "&");
+        if (/\.mp4\.jpg/i.test(u)) continue; // bỏ ảnh preview
+        if (seen[u]) continue;
+        seen[u] = 1;
+        out.push(u);
+    }
+    function score(u) {
+        var p = (u.match(/_(\d+)p\.mp4/i) || [])[1];
+        return p ? parseInt(p, 10) : 9999; // bản full (không _NNNp) ưu tiên cao nhất
+    }
+    out.sort(function (a, b) { return score(b) - score(a); });
+    return out;
+}
 function getManifest() {
     return JSON.stringify({
         "id": "letsporn",
         "name": "Lets Porn [XXX]",
         "info": "",
-        "version": "2.3",
+        "version": "2.4",
         "baseUrl": "https://letsporn.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/letsporn.png",
         "isEnabled": true,
@@ -295,6 +316,13 @@ function parseMovieDetail(html, $url) {
             var $item = { id: $split[1], "name": "Độ Phân Giải " + $split[2], slug: "full" };
             $link.push($item);
         }
+        if (!$link.length) {
+            var _meds = _lpMedias(html);
+            for (var _i = 0; _i < _meds.length; _i++) {
+                var _p = (_meds[_i].match(/_(\d+)p\.mp4/i) || [])[1];
+                $link.push({ id: _meds[_i], "name": _p ? ("Độ Phân Giải " + _p + "p") : "Bản Full", slug: _i === 0 ? "full" : ("alt" + _i) });
+            }
+        }
         console.log(JSON.stringify($link))
         return JSON.stringify({
             id: $url,
@@ -329,31 +357,21 @@ function parseMovieDetail(html, $url) {
 function parseDetailResponse(html, url) {
     try {
       console.log("parseDetailResponse xử lý: " + url);
-      var match = url.split("?streamVD=");
-      var stream = "";
-      if(match && match[1]){
-        console.log("Chon video quality");
-        stream = decodeURIComponent(match[1]);
-        console.log(JSON.stringify(match));
+      var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+      var headers = { "Referer": BASEURL + "/", "User-Agent": UA };
+      var match = String(url || "").split("?streamVD=");
+      if (match && match[1]) {
+        var q = decodeURIComponent(match[1]);
+        return JSON.stringify({ "url": q, "isEmbed": false, "mimeType": /\.m3u8/i.test(q) ? "application/x-mpegURL" : "video/mp4", "headers": headers, "subtitles": [] });
       }
-      else{
-        var $split2 = html.match(/video_alt_url:\s+["']([^"']+)["'][^}]*video_alt_url_text:\s+["']([^"']+)["']/i);  
-          if ($split2 && $split2[1]) {
-              stream = $split2[1];
-          }
+      var meds = _lpMedias(html);
+      if (meds.length) {
+        var stream = meds[0];
+        console.log("Stream: " + stream);
+        return JSON.stringify({ "url": stream, "isEmbed": false, "mimeType": /\.m3u8/i.test(stream) ? "application/x-mpegURL" : "video/mp4", "headers": headers, "subtitles": [] });
       }
-      console.log("Stream: " + stream);
-        return JSON.stringify({
-            "url": stream,
-            "isEmbed": false,
-            "mimeType": "video/mp4",
-            "headers": {
-                "Referer": BASEURL,
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            },
-            "subtitles": []
-        });
-        
+      // Không thấy link media → để WebView sniff trang.
+      return JSON.stringify({ "url": url, "isEmbed": true, "headers": headers, "subtitles": [] });
     } catch (e) {
         log("parseDetailResponse[err]:\n " + e);
         return JSON.stringify({ "url": "", "headers": {} });

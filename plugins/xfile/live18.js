@@ -727,7 +727,10 @@ function parseDetailResponse(html, apiUrl, datasend) {
         live18Debug("parseDetailResponse embed source=" + room.source + " finalUrl=" + (finalUrl || "<empty>") + " sniffer=true customJs=true");
         return JSON.stringify({
             url: finalUrl,
-            isEmbed: false,
+            // isEmbed:true để native/webview MỞ WebView + chạy Custom-Js sniffer.
+            // Trước đây để false nên maybeSniff() bị bỏ qua → cố phát trang HTML như video → lỗi.
+            isEmbed: true,
+            mimeType: "text/html",
             headers: embedHeaders,
             subtitles: []
         });

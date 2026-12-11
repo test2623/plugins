@@ -159,7 +159,7 @@ function getManifest() {
         "isEnabled": true,
         "isAdult": true,
         "adblock": true,
-        "type": "MOVIE",
+        "type": "vIDEO",
         "layoutType": "HORIZONTAL",
         "subtitleCat": false,
         "debug": true,

@@ -31,7 +31,7 @@ function getManifest() {
     return JSON.stringify({
         id: "naixxzy",
         name: NAMEAPP,
-        version: "1.2",
+        version: "1.3",
         baseUrl: API_BASE,
         iconUrl: ICONAPP,
         isEnabled: true,
@@ -562,9 +562,50 @@ function parseMovieDetail(apiResponseJson, url) {
     }
 }
 
+function resolveStreamFromId(idOrUrl, apiResponseJson) {
+    try {
+        var body = (apiResponseJson && String(apiResponseJson).indexOf('"vod_play_url"') !== -1) ? String(apiResponseJson) : "";
+        if (!body) {
+            var id = String(idOrUrl || "").trim();
+            var apiUrl = "";
+            if (/^https?:\/\//i.test(id) && id.indexOf("/api.php/") !== -1) apiUrl = id;
+            else if (id) apiUrl = buildApi({ ac: "detail", ids: id });
+            if (!apiUrl) return null;
+            var res = httpRequest(apiUrl, { method: "GET", headers: { "User-Agent": UA } });
+            body = (typeof res === "string") ? res : (res && res.body != null ? String(res.body) : "");
+        }
+        if (!body) return null;
+        var j = JSON.parse(body);
+        var m = (j.list && j.list[0]) || {};
+        var groups = String(m.vod_play_url || "").split("$$$");
+        for (var gi = 0; gi < groups.length; gi++) {
+            var seg = String(groups[gi] || "").split("#")[0];
+            if (!seg) continue;
+            var u = seg.indexOf("$") >= 0 ? seg.substring(seg.indexOf("$") + 1) : seg;
+            u = u.trim();
+            if (!/^https?:\/\//i.test(u)) continue;
+            var isM3u8 = /\.(m3u8|html?)(\?|#|$)/i.test(u);
+            if (/\.html?(\?|#|$)/i.test(u)) u = u.replace(/\.html?(\?|#|$)/i, ".m3u8$1");
+            return JSON.stringify({
+                url: u,
+                mimeType: isM3u8 ? "application/x-mpegURL" : "video/mp4",
+                isEmbed: false,
+                headers: { "User-Agent": UA, "Referer": API_BASE + "/" },
+                skipTimes: [{ start: 0, end: 26, type: "ad" }],
+                subtitles: []
+            });
+        }
+    } catch (e) {}
+    return null;
+}
 function parseDetailResponse(apiResponseJson, url) {
     try {
         var workingUrl = url;
+        if (!/[?&]stream=/i.test(workingUrl)) {
+            var _rs = resolveStreamFromId(workingUrl, apiResponseJson);
+            if (_rs) return _rs;
+        }
+
 
         var idsMatch = url.match(/[?&]ids=([^&]+)/i);
         if (idsMatch) {

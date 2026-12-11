@@ -394,6 +394,17 @@ function parseSearchResponse(html, currentUrl) {
 var STREAM_CACHE = {};
 var STREAM_TTL = 10 * 60 * 1000;
 
+/* Gọi HTTP: ưu tiên trực tiếp (native OkHttp, có headers) — nếu rỗng (webview bị CORS)
+   thì fallback vax.local proxy. Trước đây chỉ dùng vax.local nên native luôn len=0. */
+function httpGetAny(url, headers) {
+  try {
+    var r = httpRequest(url, { method: "GET", headers: headers || {} });
+    var body = r && r.body ? String(r.body) : "";
+    if (body) return body;
+  } catch (e) {}
+  return httpGetVax(url, headers || {});
+}
+
 function resolveStream(videoId, embedHost, referer) {
   if (!videoId) return [];
   var cached = STREAM_CACHE[videoId];
@@ -407,35 +418,18 @@ function resolveStream(videoId, embedHost, referer) {
   }
   pushBase(embedHost);
   pushBase(XS);
+  pushBase("https://pervl10.xtremestream.xyz");
   pushBase("https://pervm1.xtremestream.xyz");
   pushBase("https://pervl5.xtremestream.xyz");
   pushBase("https://pervm2.xtremestream.xyz");
 
-  var base = "";
-  var vt = "";
-  var playerUrl = "";
-
+  // Xtremestream đổi player: KHÔNG còn boot(vt)/castsign/castmaster.
+  // Giờ master HLS nằm ngay ở /player/xs1.php?data=<id>; variant = ...&q=480/720/1080.
+  var lines = [];
+  var goodBase = "";
   for (var bi = 0; bi < bases.length; bi++) {
-    var tryUrl = bases[bi] + "/player/index.php?data=" + videoId;
-    var page = httpGet(tryUrl, makeHeaders(referer));
-    var vtM = page.match(/boot\(\s*["']?[0-9a-fA-F]{32}["']?\s*,\s*["']([^"']+)["']/);
-    if (vtM) {
-      base = bases[bi];
-      vt = String(vtM[1]).replace(/\s+/g, "");
-      playerUrl = tryUrl;
-      break;
-    }
-  }
-
-  if (!vt) {
-    log("resolveStream: Failed to extract vt token for " + videoId);
-    return [];
-  }
-
-  var apiBase = base + "/player/proto_api.php?data=" + videoId;
-  var vtParam = "&vt=" + encodeURIComponent(vt);
-  var signUrl = apiBase + "&op=castsign" + vtParam;
-
+    var base = bases[bi];
+    var playerUrl = base + "/player/index.php?data=" + videoId;
     var apiHeaders = {
       "User-Agent": UA,
       "X-XS-P": "1",
@@ -443,67 +437,37 @@ function resolveStream(videoId, embedHost, referer) {
       "Origin": base,
       "Accept": "*/*"
     };
-    var signBody = httpGetVax(signUrl, apiHeaders);
-    var ct = String(signBody || "").replace(/\s+/g, "");
-  if (!ct || ct.indexOf("forbidden") === 0) {
-    log("resolveStream: castsign failed for " + videoId);
-    return [];
-  }
-
-  var cm = apiBase + vtParam + "&ct=" + encodeURIComponent(ct) + "&op=castmaster&format=index.m3u8";
-    var master = httpGetVax(cm, apiHeaders);
-
-  var quals = [];
-  var re = /#EXT-X-STREAM-INF:[^\n]*RESOLUTION=(\d+)x(\d+)[^\n]*\n(\S+)/g;
-  var mm;
-  while ((mm = re.exec(master))) {
-    var lineUrl = String(mm[3]).trim();
-    if (lineUrl.indexOf(".m3u8") < 0) {
-      lineUrl += (lineUrl.indexOf("?") >= 0 ? "&" : "?") + "format=index.m3u8";
+    var masterUrl = base + "/player/xs1.php?data=" + videoId;
+    var master = httpGetAny(masterUrl, apiHeaders);
+    if (!master || master.indexOf("#EXTM3U") < 0) continue;
+    goodBase = base;
+    var baseLines = [];
+    var re = /#EXT-X-STREAM-INF:[^\n]*RESOLUTION=(\d+)x(\d+)[^\n]*\n(\S+)/g;
+    var mm;
+    while ((mm = re.exec(master)) !== null) {
+      var u = String(mm[3]).trim();
+      if (u.charAt(0) === "/") u = base + u;
+      var qm = u.match(/[?&]q=(\d+)/);
+      var q = qm ? qm[1] : String(mm[2]);
+      baseLines.push({ name: q + "P", url: u, playerUrl: playerUrl });
     }
-    var qm = lineUrl.match(/[?&]q=(\d+)/);
-    if (!qm) continue;
-    quals.push({
-      q: qm[1],
-      label: qm[1] + "P",
-      w: parseInt(mm[1], 10),
-      h: parseInt(mm[2], 10),
-      url: lineUrl
-    });
+    // xs1 trả thẳng media playlist (không có STREAM-INF).
+    if (!baseLines.length && master.indexOf("#EXTINF") >= 0) {
+      baseLines.push({ name: "Auto", url: masterUrl, playerUrl: playerUrl });
+    }
+    if (baseLines.length) { lines = baseLines; break; }
   }
 
-  if (quals.length === 0) {
-    var fallbackQ = ["1080", "720", "480"];
-    for (var qi = 0; qi < fallbackQ.length; qi++) {
-      var fl = fallbackQ[qi];
-      quals.push({
-        q: fl,
-        label: fl + "P",
-        w: fl === "1080" ? 1920 : fl === "720" ? 1280 : 854,
-        h: parseInt(fl, 10),
-        url: apiBase + vtParam + "&ct=" + encodeURIComponent(ct) + "&op=castmedia&q=" + fl + "&format=index.m3u8"
-      });
+  if (!lines.length) {
+    var b0 = goodBase || embedHost || XS;
+    var pUrl = b0 + "/player/index.php?data=" + videoId;
+    var qs = ["1080", "720", "480"];
+    for (var qi = 0; qi < qs.length; qi++) {
+      lines.push({ name: qs[qi] + "P", url: b0 + "/player/xs1.php?data=" + videoId + "&q=" + qs[qi], playerUrl: pUrl });
     }
   }
 
-  quals.sort(function (a, b) {
-    return parseInt(b.q, 10) - parseInt(a.q, 10);
-  });
-
-  var lines = [];
-  for (var i = 0; i < quals.length; i++) {
-    lines.push({
-      name: quals[i].label,
-      url: quals[i].url,
-      playerUrl: playerUrl
-    });
-  }
-  lines.push({
-    name: "Tự động (Adaptive)",
-    url: cm,
-    playerUrl: playerUrl
-  });
-
+  lines.sort(function (a, b) { return parseInt(b.name, 10) - parseInt(a.name, 10); });
   STREAM_CACHE[videoId] = { t: Date.now(), lines: lines };
   return lines;
 }
@@ -638,18 +602,28 @@ function parseEpisodeResponse(html, url) {
       if (htmlHost && htmlHost[1]) embedHost = htmlHost[1];
       var streams = resolveStream(videoId, embedHost, "https://tube.perverzija.com/");
       if (streams && streams.length && streams[0].url) {
-        log("HLS resolved: " + streams[0].url);
-        return JSON.stringify({
-          url: streams[0].url,
+        var pick = streams[0];
+        log("HLS resolved: " + pick.url);
+        var sHeaders = {
+          "User-Agent": UA,
+          "X-XS-P": "1",
+          "Referer": pick.playerUrl || playerUrl,
+          "Origin": embedHost,
+          "Accept": "*/*"
+        };
+        // URL xs1.php không có đuôi .m3u8 nên native dễ coi là trang HTML. Tải sẵn
+        // playlist (VOD, absolute segment .html=TS) và trả kèm m3u8Content để player dùng.
+        var plText = "";
+        try { plText = httpGetAny(pick.url, sHeaders); } catch (e2) { plText = ""; }
+        var out = {
+          url: pick.url,
           isEmbed: false,
           mimeType: "application/x-mpegURL",
-          headers: {
-            "User-Agent": UA,
-            "Referer": streams[0].playerUrl || playerUrl,
-            "Origin": embedHost
-          },
+          headers: sHeaders,
           subtitles: []
-        });
+        };
+        if (plText && plText.indexOf("#EXTM3U") >= 0) out.m3u8Content = plText;
+        return JSON.stringify(out);
       }
       log("HLS resolver không trả stream, fallback embed");
     }

@@ -329,13 +329,33 @@ function parseMovieDetail(html, url) {
 function parseDetailResponse(html, url) {
     try {
       	console.log("Đang thực thi: " + url);
-      	console.log("Raw: " + html);
         var $doc = _$(html);
-        var stream = $doc.find(".set-player-source").attr("data-source");
-        console.log("Stream\n" + stream)
+        // 1) Lấy data-source của player (ưu tiên .set-player-source).
+        var stream = $doc.find(".set-player-source").attr("data-source") || "";
+        // Ưu tiên host zabitcdn (host phát thật, xem ALLOWED_DOMAINS trong Custom-Js);
+        // nhiều server phụ khác trong trang thường chết.
+        if (!/zabitcdn/i.test(String(stream))) {
+            var zm = String(html || "").match(/data-source=["']([^"']*zabitcdn[^"']*)["']/i);
+            if (zm && zm[1]) stream = zm[1];
+        }
+        if (!stream) {
+            // 2) Fallback: quét thẳng HTML (site đổi class/attr).
+            var mm = String(html || "").match(/class=["'][^"']*set-player-source[^"']*["'][^>]*data-source=["']([^"']+)["']/i)
+                  || String(html || "").match(/data-source=["']([^"']+)["']/i);
+            if (mm && mm[1]) stream = mm[1];
+        }
+        if (stream && stream.indexOf("//") === 0) stream = "https:" + stream;
+        console.log("Stream\n" + stream);
+
+        // 3) Nếu data-source là media trực tiếp → phát native; nếu là trang embed
+        //    (zabitcdn/khác) → isEmbed:true để WebView mở + Custom-Js sniffer bắt m3u8.
+        var isMedia = /\.(m3u8|mp4|mkv|webm)([?#]|$)/i.test(String(stream || ""));
+        var isHttp = /^https?:\/\//i.test(String(stream || ""));
         var customjs = runjS();
         return JSON.stringify({
             "url": stream,
+            "isEmbed": isHttp && !isMedia,
+            "mimeType": isMedia ? (/\.mp4([?#]|$)/i.test(stream) ? "video/mp4" : "application/x-mpegURL") : "text/html",
             "headers": {
                 "Referer": BASEURL,
                 "Origin": BASEURL,

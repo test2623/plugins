@@ -12,7 +12,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "njav",
         "name": "NJAV",
-        "version": "1.1.6",
+        "version": "1.1.8",
         "baseUrl": "https://www.njav.com",
         "referrer": "https://www.njav.com/",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/njav.png",
@@ -327,7 +327,7 @@ function parseListResponse(html) {
         }
 
         movies.push({
-            id: videoId,
+            id: "https://www.njav.com/en/xvideos/" + slug,
             title: title,
             posterUrl: poster,
             backdropUrl: poster,
@@ -691,6 +691,106 @@ function njavPickPlayableUrl(fullUrl) {
     return fullUrl;
 }
 
+function njavFetchText(u, ref) {
+    if (typeof httpRequest !== "function") return "";
+    try {
+        var r = httpRequest(u, {
+            method: "GET",
+            headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Referer": ref || "https://www.njav.com/" }
+        });
+        if (!r) return "";
+        if (typeof r === "string") return r;
+        if (typeof r.body === "string") return r.body;
+        if (r.data) return String(r.data);
+        return "";
+    } catch (e) { return ""; }
+}
+
+// VIDEO flow gomhet dùng list id trực tiếp → tự chạy chuỗi /vv/ → /jm/ → m3u8.
+function getStreamLink(episodeId, datasend) {
+    try {
+        var id = String(episodeId || "").trim();
+        if (!id) return "";
+        var detailUrl = "";
+        if (/^https?:\/\//i.test(id)) detailUrl = id;
+        else if (/xvideos\//i.test(id)) detailUrl = "https://www.njav.com/en/" + id.replace(/^\/+/, "").replace(/^en\//i, "");
+        else if (/^[a-z0-9\-_]+$/i.test(id)) detailUrl = "https://www.njav.com/en/xvideos/" + id;
+        if (!detailUrl) return "";
+
+        var slugM = detailUrl.match(/\/xvideos\/([^\/?#]+)/i);
+        var slug = slugM ? slugM[1] : "";
+        var vvUrl = slug ? ("https://www.njav.com/vv/" + slug) : "";
+        var headers = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Referer": "https://www.njav.com/" };
+
+        // 1) Thử thẳng trang player /vv/<slug> (trang player thật, chứa /jm/).
+        if (vvUrl && typeof httpRequest === "function") {
+            var vvHtml = njavFetchText(vvUrl, detailUrl);
+            if (vvHtml && vvHtml.indexOf("/jm/") !== -1) {
+                var res = parseEmbedResponse(vvHtml, vvUrl);
+                try { var j = JSON.parse(res); if (j && j.url) return res; } catch (e) {}
+            }
+        }
+
+        // 2) Trang chi tiết → tìm /vv/.
+        var page = njavFetchText(detailUrl, "https://www.njav.com/");
+        var direct = njavExtractJmM3u8(page);
+        if (direct) return njavStreamResult(direct);
+
+        var vvMatch = page.match(/\/vv\/[a-zA-Z0-9\-_]+/);
+        if (vvMatch) {
+            var vv2 = "https://www.njav.com" + vvMatch[0];
+            var vv2Html = njavFetchText(vv2, detailUrl);
+            var res2 = parseEmbedResponse(vv2Html, vv2);
+            try { var j2 = JSON.parse(res2); if (j2 && j2.url) return res2; } catch (e2) {}
+        }
+
+        var idNum = (page.match(/Video\(\{id:\s*['"]?(\d+)/) || [])[1];
+        if (idNum) {
+            var apiBody = njavFetchText("https://www.njav.com/api/v/" + idNum + "/videos", detailUrl);
+            var vv3 = (String(apiBody).match(/\/vv\/[a-zA-Z0-9\-_]+/) || [])[0];
+            if (vv3) {
+                var vv3Url = "https://www.njav.com" + vv3;
+                var vv3Html = njavFetchText(vv3Url, detailUrl);
+                var res3 = parseEmbedResponse(vv3Html, vv3Url);
+                try { var j3 = JSON.parse(res3); if (j3 && j3.url) return res3; } catch (e3) {}
+            }
+        }
+
+        // 4) Fallback: để WebView sniff TRANG PLAYER /vv/<slug> (dễ bắt m3u8 hơn trang chi tiết).
+        var embedUrl = vvUrl || detailUrl;
+        return JSON.stringify({
+            url: embedUrl,
+            isEmbed: true,
+            headers: Object.assign(njavJmHeaders("https://www.njav.com/"), {
+                "Custom-Js": njavHelvidCustomJs()
+            }),
+            subtitles: []
+        });
+    } catch (e) { return ""; }
+}
+
+// Custom-Js: bắt link helvid.com/*.m3u8 (giống hook webview) để gửi native sniffer.
+function njavHelvidCustomJs() {
+    return "(function(){if(window.__njavHelvidHook)return;window.__njavHelvidHook=1;" +
+        "var H={Accept:'*/*',Referer:'https://upload18.org/',Origin:'https://upload18.org','Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'cors','Sec-Fetch-Dest':'empty','Accept-Language':'en-US,en;q=0.9','User-Agent':navigator.userAgent};" +
+        "function p(u){u=String(u||'');if(!/https?:\\/\\/[^/]*helvid\\.com\\/.*\\.m3u8(?:[?#]|$)/i.test(u))return;if(window.__njavPlayed)return;window.__njavPlayed=1;try{if(window.SnifferBridge&&window.SnifferBridge.play)window.SnifferBridge.play(u,JSON.stringify(H));}catch(e){}}" +
+        "var F=window.fetch;if(F)window.fetch=function(i,o){try{p(typeof i==='string'?i:i&&i.url)}catch(e){}return F.apply(this,arguments)};" +
+        "if(window.XMLHttpRequest){var O=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{p(u)}catch(e){}return O.apply(this,arguments)}}" +
+        "})();";
+}
+function njavJmHeaders(ref) {
+    return {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+        "Referer": ref || "https://www.njav.com/",
+        "Sec-Fetch-Dest": "document",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "same-origin",
+        "Upgrade-Insecure-Requests": "1"
+    };
+}
+
 function parseEmbedResponse(htmlContent, pageUrl) {
     pageUrl = String(pageUrl || "");
     if (pageUrl.indexOf("/vv/") !== -1) {
@@ -708,10 +808,7 @@ function parseEmbedResponse(htmlContent, pageUrl) {
             if (typeof httpRequest === "function") {
                 try {
                     var r = httpRequest(jmUrl, {
-                        headers: {
-                            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                            "Referer": pageUrl
-                        }
+                        headers: njavJmHeaders(pageUrl)
                     });
                     if (r && (r.ok || (r.status >= 200 && r.status < 300)) && (r.body || r.data)) {
                         var directM3u8 = njavExtractJmM3u8(typeof r.body === "string" ? r.body : r.data);
@@ -725,14 +822,15 @@ function parseEmbedResponse(htmlContent, pageUrl) {
                 } catch (e) {}
             }
 
-            // Fallback: để app tự fetch (behavior cũ)
+            // Fallback: MỞ TRANG PLAYER /vv/ trong WebView (không mở /jm/ trực tiếp).
+            // Trang /vv/ tự nạp /jm/ rồi helvid; kèm Custom-Js bắt helvid m3u8 (như webview).
+            // Native OkHttp bị WAF reset khi gọi /jm/ nên trước đây mở /jm/ không ra stream.
             return JSON.stringify({
-                url: jmUrl,
+                url: pageUrl || jmUrl,
                 isEmbed: true,
-                headers: {
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                    "Referer": pageUrl
-                }
+                headers: Object.assign(njavJmHeaders("https://www.njav.com/"), {
+                    "Custom-Js": njavHelvidCustomJs()
+                })
             });
         }
     } else if (pageUrl.indexOf("/jm/") !== -1) {
@@ -788,6 +886,7 @@ if (typeof globalThis !== 'undefined') {
     globalThis.parseMovieDetail        = parseMovieDetail;
     globalThis.parseDetailResponse     = parseDetailResponse;
     globalThis.parseEmbedResponse      = parseEmbedResponse;
+    globalThis.getStreamLink           = getStreamLink;
     globalThis.parseCategoriesResponse = parseCategoriesResponse;
     globalThis.parseCountriesResponse  = parseCountriesResponse;
     globalThis.parseYearsResponse      = parseYearsResponse;

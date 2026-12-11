@@ -6,7 +6,7 @@ function getManifest() {
         "id": "pimpbunny",
         "name": "Pimpbunny [XXX]",
         "description": "XXX hay",
-        "version": "2.3",
+        "version": "2.7",
         "baseUrl": "https://pimpbunny.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/pimpbunny.png",
         "isEnabled": true,
@@ -448,23 +448,93 @@ function parseMovieDetail(html, url) {
 }
 
 
+var PIMP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+// Bóc link stream thật:
+//  - site cũ: flashvars KVS video_url / video_alt_url..3 = /get_file/...mp4/?v-acctoken=
+//  - site mới (Astro): island OpenPlayer props initialSource = /get_video/...mp4/?v-acctoken= (HTML-entity &quot;)
+function pimpBestMedia(html) {
+    var s = String(html || "");
+    // Astro props bị escape HTML → giải mã để thấy URL.
+    s = s.replace(/&quot;/g, '"').replace(/&#34;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+    var cands = [], seen = {};
+    function add(raw) {
+        var u = String(raw || "");
+        try { if (typeof decodeKVSUrl === "function") u = decodeKVSUrl(u); } catch (e) {}
+        u = u.replace(/\\\//g, "/").replace(/\\u0026/gi, "&").replace(/&amp;/g, "&");
+        u = u.replace(/^[\s\S]*?(https?:\/\/)/i, "$1").trim();
+        if (!/^https?:\/\//i.test(u)) return;
+        if (/\.mp4\.jpg/i.test(u)) return;
+        if (/_preview(\.mp4|_)/i.test(u)) return; // preview/ảnh liên quan, không phải phim
+        if (seen[u]) return;
+        seen[u] = 1;
+        cands.push(u);
+    }
+    var m;
+    var re1 = /video_(?:alt_)?url[0-9]?\s*[:=]\s*['"]([^'"]+)['"]/gi;
+    while ((m = re1.exec(s)) !== null) add(m[1]);
+    // Trang mới: quét mọi URL media (get_video/get_file/.mp4/.m3u8) trong props/JSON.
+    var re2 = /https?:\/\/[^"'\s<>\\]+\.(?:mp4|m3u8)(?:\/[^"'\s<>\\]*|\?[^"'\s<>\\]*)?/gi;
+    while ((m = re2.exec(s)) !== null) add(m[0]);
+    function score(u) { var p = (u.match(/_(\d+)p\.mp4/i) || [])[1]; return p ? parseInt(p, 10) : 9999; }
+    cands.sort(function (a, b) { return score(b) - score(a); });
+    return cands;
+}
+
+function pimpStreamJson(u, referer, cookie) {
+    var h = { "Referer": referer || (BASEURL + "/"), "User-Agent": PIMP_UA };
+    if (cookie) h["Cookie"] = cookie;
+    return JSON.stringify({
+        "url": u,
+        "isEmbed": false,
+        "mimeType": /\.m3u8/i.test(u) ? "application/x-mpegURL" : "video/mp4",
+        "headers": h,
+        "subtitles": []
+    });
+}
+
+function getStreamLink(episodeId, datasend) {
+    try {
+        var id = String(episodeId || "").trim();
+        if (!id) return "";
+        var pageUrl = /^https?:\/\//i.test(id) ? id : (BASEURL + "/" + id.replace(/^\/+/, ""));
+        var html = "";
+        var cookieHeader = "";
+        if (typeof httpRequest === "function") {
+            try {
+                var r = httpRequest(pageUrl, { method: "GET", headers: { "User-Agent": PIMP_UA, "Referer": BASEURL + "/", "Accept": "text/html,application/xhtml+xml,*/*" } });
+                if (r) {
+                    html = (typeof r.body === "string") ? r.body : (r.data ? String(r.data) : "");
+                    // Lấy cookie phiên (kt_acctoken/PHPSESSID) để ExoPlayer gửi kèm — KVS chặn hotlink nếu thiếu.
+                    var sc = [];
+                    try { sc = (typeof r.setCookies === "string") ? JSON.parse(r.setCookies) : (r.setCookies || []); } catch (e2) { sc = []; }
+                    var ps = [];
+                    for (var ci = 0; ci < sc.length; ci++) {
+                        var kv = String(sc[ci]).split(";")[0].trim();
+                        if (kv && kv.indexOf("=") > 0) ps.push(kv);
+                    }
+                    cookieHeader = ps.join("; ");
+                }
+            } catch (e) {}
+        }
+        var meds = pimpBestMedia(html);
+        log("getStreamLink[page] len=" + (html ? html.length : 0) + " medias=" + meds.length);
+        if (meds.length) { log("getStreamLink[stream]: " + meds[0] + " cookie=" + (cookieHeader ? "yes" : "no")); return pimpStreamJson(meds[0], pageUrl, cookieHeader); }
+        return "";
+    } catch (e) { return ""; }
+}
+
 function parseDetailResponse(html, url) {
     try {
-        if (url) {
-            log("parseDetailResponse[url]: \n" + url);
+        if (url) log("parseDetailResponse[url]: \n" + url);
+        var meds = pimpBestMedia(html);
+        log("parseDetailResponse[len]: " + (html ? html.length : 0) + " medias=" + meds.length);
+        if (meds.length) {
+            log("parseDetailResponse[stream]: " + meds[0]);
+            return pimpStreamJson(meds[0], url, "");
         }
-        
-        return JSON.stringify({
-            "url": url,
-            "isEmbed": false,
-            "mimeType": "application/x-mpegURL",
-            "headers": {
-                "Referer": BASEURL,
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            },
-            "subtitles": []
-        });
-        
+        // KHÔNG trả URL trang làm stream (gây 403 HTML). Trả rỗng để gomhet thử nhánh khác.
+        return JSON.stringify({ "url": "", "headers": {} });
     } catch (e) {
         log("parseDetailResponse[err]:\n " + e);
         return JSON.stringify({ "url": "", "headers": {} });

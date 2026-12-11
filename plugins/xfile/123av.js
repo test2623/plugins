@@ -75,7 +75,7 @@ function getManifest() {
     var manifest = {
         "id": "123av",
         "name": "123AV [XXX]",
-        "version": "4.0.8",
+        "version": "4.1.1",
         "baseUrl": "https://123av.com",
         "fallbackUrls": [
             "https://123av.net",
@@ -350,6 +350,32 @@ function _avEmbedJson(playerUrl) {
     });
 }
 
+// sadie-shop.site/stream?id=<hash> trả JSON {media:{stream:m3u8,...}}.
+// m3u8 yêu cầu Referer https://sadie-shop.site/ (thiếu → 403). Resolve server-side.
+function avResolveViaSadie(hash) {
+    if (!hash || typeof httpRequest !== "function") return "";
+    try {
+        var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+        var r = httpRequest("https://sadie-shop.site/stream?id=" + encodeURIComponent(hash), {
+            method: "GET",
+            headers: { "User-Agent": UA, "Referer": "https://sadie-shop.site/", "Accept": "application/json, text/plain, */*", "Origin": "https://sadie-shop.site" }
+        });
+        var body = (r && typeof r.body === "string") ? r.body : (r && r.data ? String(r.data) : "");
+        var j = JSON.parse(body);
+        var mu = j && j.media && j.media.stream;
+        if (mu && /^https?:\/\//i.test(mu)) {
+            return JSON.stringify({
+                url: mu,
+                isEmbed: false,
+                mimeType: /\.m3u8/i.test(mu) ? "application/x-mpegURL" : "video/mp4",
+                headers: { "Referer": "https://sadie-shop.site/", "Origin": "https://sadie-shop.site", "User-Agent": UA },
+                subtitles: []
+            });
+        }
+    } catch (e) {}
+    return "";
+}
+
 function getStreamLink(episodeId, datasend) {
     var data = null;
     try { data = datasend ? JSON.parse(datasend) : null; } catch (e) {}
@@ -375,15 +401,26 @@ function getStreamLink(episodeId, datasend) {
         return _avEmbedJson(target);
     }
 
-    // 3) Trang detail -> fetch (kem Referer) roi boc iframe/ x-data.
+    // 3) Trang detail -> fetch (kem Referer, thu nhieu bien the URL) roi boc iframe/ x-data.
     if (/^https?:\/\//i.test(target)) {
-        var page = _avFetch(target, {
+        var _hdrs = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7",
             "Referer": "https://123av.com/"
-        });
-        logInfo("getStreamLink: fetch detail " + target + " len=" + (page ? page.length : 0));
+        };
+        var _variants = [target];
+        if (!/\/$/.test(target)) _variants.push(target + "/");
+        if (target.indexOf("/vi/v/") !== -1) {
+            var _en = target.replace("/vi/v/", "/en/v/");
+            _variants.push(_en, /\/$/.test(_en) ? _en : _en + "/");
+        }
+        var page = "";
+        for (var _vi = 0; _vi < _variants.length; _vi++) {
+            page = _avFetch(_variants[_vi], _hdrs);
+            logInfo("getStreamLink: fetch " + _variants[_vi] + " len=" + (page ? page.length : 0));
+            if (page && page.length > 200) { target = _variants[_vi]; break; }
+        }
         if (page && page.length > 200) {
             var xd = null;
             try { xd = extractPlayerDataFromXData(page); } catch (e) {}
@@ -956,7 +993,7 @@ function parseListResponse(html, apiUrl, datasend) {
         
         // --- BƯỚC 10: THÊM VÀO DANH SÁCH ---
         movies.push({
-            id: slug,
+            id: "https://123av.com/" + String(slug).replace(/^\/+/, "").replace(/\/+$/, "") + "/",
             title: title,
             posterUrl: poster,
             backdropUrl: poster,
@@ -1324,9 +1361,12 @@ function parseDetailResponse(htmlContent, apiUrl, datasend) {
         var firstIframe = htmlContent.match(/<iframe[^>]+src=["']([^"']+)["']/i);
         if (!playerUrl && firstIframe) playerUrl = firstIframe[1];
         if (playerUrl && /\/e\//i.test(playerUrl)) {
+            var _h1 = (playerUrl.match(/\/e\/([^\/?#]+)/) || [])[1] || "";
+            var _r1 = avResolveViaSadie(_h1);
+            if (_r1) { logInfo("✓ Resolve sadie/stream hash=" + _h1); return _r1; }
             return JSON.stringify({
                 url: playerUrl,
-                isEmbed: false,
+                isEmbed: true,
                 headers: {
                     "Referer": "https://123av.com/",
                     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
@@ -1358,9 +1398,12 @@ function parseDetailResponse(htmlContent, apiUrl, datasend) {
         
         var xDataPlayer = extractPlayerDataFromXData(htmlContent);
         if (xDataPlayer && xDataPlayer.iframeUrl) {
+            var _hash = xDataPlayer.hashId || ((xDataPlayer.iframeUrl.match(/\/e\/([^\/?#]+)/) || [])[1] || "");
+            var _res = avResolveViaSadie(_hash);
+            if (_res) { logInfo("✓ Resolve sadie/stream hash=" + _hash); return _res; }
             return JSON.stringify({
                 url: xDataPlayer.iframeUrl,
-                isEmbed: false,
+                isEmbed: true,
                 headers: {
                     "Referer": "https://123av.com/",
                     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",

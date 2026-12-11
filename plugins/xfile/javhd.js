@@ -2,11 +2,25 @@
 // CONFIGURATION & METADATA
 // =============================================================================
 
+var BASEURL = "https://javhdz.today";
+var USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+function abs(u) {
+    u = String(u || "").trim();
+    if (!u) return "";
+    if (/^https?:\/\//i.test(u)) return u;
+    if (u.indexOf("//") === 0) return "https:" + u;
+    return BASEURL + (u.charAt(0) === "/" ? "" : "/") + u;
+}
+function decodeB64(s) {
+    try { if (typeof atob === "function") return atob(String(s)); } catch (e) {}
+    return "";
+}
+
 function getManifest() {
     return JSON.stringify({
         "id": "javhd",
         "name": "JavHD",
-        "version": "1.0.6",
+        "version": "1.0.7",
         "baseUrl": "https://javhdz.today",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/javhd.png",
         "isEnabled": true,
@@ -224,7 +238,7 @@ function parseListResponse(html) {
 
             if (!moviesMap[slug]) {
                 moviesMap[slug] = {
-                    id: slug,
+                    id: abs(fullUrl),
                     title: rawTitle || "Phim không tiêu đề",
                     posterUrl: thumb,
                     backdropUrl: thumb,
@@ -352,6 +366,7 @@ function parseMovieDetail(html) {
 
             if (decodedUrl) {
                 foundServer = true;
+                decodedUrl = abs(decodedUrl);
                 servers.push({
                     name: serverName,
                     episodes: [{
@@ -374,7 +389,7 @@ function parseMovieDetail(html) {
                     var startUrl = idxSrc + srcStr.length;
                     var endUrl = html.indexOf('"', startUrl);
                     if (endUrl !== -1) {
-                        var embedUrl = html.substring(startUrl, endUrl);
+                        var embedUrl = abs(html.substring(startUrl, endUrl));
                         servers.push({
                             name: "Embed Server",
                             episodes: [{
@@ -449,51 +464,91 @@ function parseMovieDetail(html) {
     }
 }
 
-function parseDetailResponse(html, fallbackUrl) {
-    try {
-        var hostUrl = fallbackUrl || "";
+function _jhDirect(page) {
+    var m = String(page || "").match(/https?:\\?\/\\?\/[^"'\s]+\.(?:m3u8|mp4)[^"'\s]*/i);
+    if (!m) return "";
+    return m[0].replace(/\\\//g, "/");
+}
 
-        var mainPlayerStr = 'id="main-player"';
-        var idxMain = html.indexOf(mainPlayerStr);
+function _jhCandidates(page) {
+    var cands = [], mm;
+    var re = /data-embed=["']([^"']+)["']/gi;
+    while ((mm = re.exec(page)) !== null) {
+        var dec = abs(decodeB64(mm[1]).trim());
+        if (dec && /^https?:\/\//i.test(dec) && cands.indexOf(dec) === -1) cands.push(dec);
+    }
+    if (!cands.length) {
+        var im = String(page || "").match(/<iframe[^>]+src=["']([^"']+)["']/i);
+        if (im) { var iu = abs(im[1]); if (/^https?:\/\//i.test(iu)) cands.push(iu); }
+    }
+    if (!cands.length) {
+        var idxMain = String(page || "").indexOf('id="main-player"');
         if (idxMain !== -1) {
-            var srcStr = 'src="';
-            var idxSrc = html.indexOf(srcStr, idxMain);
+            var idxSrc = page.indexOf('src="', idxMain);
             if (idxSrc !== -1 && idxSrc - idxMain < 500) {
-                var startUrl = idxSrc + srcStr.length;
-                var endUrl = html.indexOf('"', startUrl);
-                if (endUrl !== -1) {
-                    hostUrl = html.substring(startUrl, endUrl);
-                }
+                var s = idxSrc + 5, e = page.indexOf('"', s);
+                if (e !== -1) { var mu = abs(page.substring(s, e)); if (mu) cands.push(mu); }
             }
         }
+    }
+    // Ưu tiên cloudwish/mycloudz (mp4 jwplayer, sniff được) trước dood (DoodStream khó).
+    cands.sort(function (a, b) {
+        var ad = /dooood|dood/i.test(a) ? 1 : 0, bd = /dooood|dood/i.test(b) ? 1 : 0;
+        return ad - bd;
+    });
+    return cands;
+}
 
+function parseDetailResponse(html, fallbackUrl) {
+    try {
+        var page = (html == null) ? "" : String(html);
+        var hostUrl = abs(fallbackUrl || "");
+
+        var direct = _jhDirect(page);
+        if (direct) {
+            return JSON.stringify({
+                url: direct,
+                mimeType: /\.m3u8/i.test(direct) ? "application/x-mpegURL" : "video/mp4",
+                isEmbed: false,
+                headers: { "User-Agent": USER_AGENT, "Referer": BASEURL + "/" },
+                subtitles: []
+            });
+        }
+
+        var cands = _jhCandidates(page);
+        var first = cands.length ? cands[0] : hostUrl;
         return JSON.stringify({
-            url: hostUrl,
-            headers: {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                "Referer": "https://javhdz.today/"
-            },
+            url: first,
+            headers: { "User-Agent": USER_AGENT, "Referer": BASEURL + "/" },
             subtitles: [],
             isEmbed: true,
-            embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.m3u8[^'\"]*)['\"]"
+            embedRegex: "['\"](https?:\\/\\/[^\\s'\"]+\\.(?:m3u8|mp4)[^'\"]*)['\"]"
         });
     } catch (e) {
-        return JSON.stringify({ url: fallbackUrl || "", headers: {}, subtitles: [] });
+        return JSON.stringify({ url: abs(fallbackUrl || ""), headers: {}, subtitles: [], isEmbed: true });
     }
 }
 
 function parseEmbedResponse(html, fallbackUrl) {
-    // If the streaming link is doodstream or streamwish, the app core might handle it
-    // Or if `parseDetailResponse` marked `isEmbed = true`, App's engine intercepts it.
-    // If we need to extract raw mp4/m3u8 from the iframe body, add logic here.
+    try {
+        var page = (html == null) ? "" : String(html);
+        var direct = _jhDirect(page);
+        if (direct) {
+            return JSON.stringify({
+                url: direct,
+                mimeType: /\.m3u8/i.test(direct) ? "application/x-mpegURL" : "video/mp4",
+                isEmbed: false,
+                headers: { "User-Agent": USER_AGENT, "Referer": abs(fallbackUrl) },
+                subtitles: []
+            });
+        }
+    } catch (e) {}
+    // Không bóc được server-side (player nạp bằng JS) → GIỮ embed để gomhet mở WebView sniff .m3u8/.mp4.
     return JSON.stringify({
-        url: fallbackUrl || "",
-        headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Referer": "https://javhdz.today/"
-        },
+        url: abs(fallbackUrl || ""),
+        headers: { "User-Agent": USER_AGENT, "Referer": BASEURL + "/" },
         subtitles: [],
-        isEmbed: false
+        isEmbed: true
     });
 }
 

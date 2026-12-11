@@ -125,28 +125,36 @@ function getUrlYears() { return ""; }
 function parseListResponse(html, $url) {
     try {
         var items = [];
-        var regexList = `
-class[^>]+movies[\\s\\S]*?
-src=["']([^"']+)["'][\\s\\S]*?
-alt=["']([^"']+)["'][\\s\\S]*?
-href=["']([^"']+)["']
-`;
-        regexList = regexList.replace(/\r|\n|\t/g, "");
-        var regmath = new RegExp(regexList, "g");
-        var matchList;
         var listURL = [];
-        
-        while ((matchList = regmath.exec(html)) !== null) {
-            if (matchList[3] && matchList[3].indexOf("http") > -1) {
-                var cleanThumb = matchList[1].replace(/&amp;/g, '&');
-                listURL.push(matchList[3]);
-                items.push({
-                    "id": matchList[3],
-                    "title": matchList[2].trim(),
-                    "posterUrl": cleanThumb,
-                    "backdropUrl": cleanThumb
-                });
+        var seen = {};
+        // Tách theo từng <article> để regex không "tràn" sang card kế tiếp
+        // (bản cũ dùng class...movies[\s\S]*?href nên có card lấy nhầm href).
+        var blocks = String(html || "").split(/<article\b/i);
+        for (var bi = 0; bi < blocks.length; bi++) {
+            var blk = blocks[bi];
+            if (!/\bitem\s+movies\b/i.test(blk)) continue;   // chỉ card phim
+            if (/dp-ad-item/i.test(blk)) continue;           // bỏ card quảng cáo
+            var hrefM = blk.match(/href=["']((?:https?:\/\/(?:www\.)?krx18\.com)?\/movies\/[^"'#?]+)["']/i);
+            if (!hrefM || !hrefM[1]) continue;
+            var href = hrefM[1];
+            if (href.charAt(0) === "/") href = "https://krx18.com" + href;
+            if (seen[href]) continue;
+            seen[href] = 1;
+            var srcM = blk.match(/<img[^>]*\bsrc=["']([^"']+)["']/i) || blk.match(/\bsrc=["']([^"']+)["']/i);
+            var altM = blk.match(/<img[^>]*\balt=["']([^"']*)["']/i);
+            var title = altM ? altM[1].replace(/<[^>]*>/g, "").trim() : "";
+            if (!title) {
+                var h3 = blk.match(/<h3[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>/i);
+                if (h3) title = h3[1].replace(/<[^>]*>/g, "").trim();
             }
+            var cleanThumb = srcM ? srcM[1].replace(/&amp;/g, "&") : "";
+            listURL.push(href);
+            items.push({
+                "id": href,
+                "title": title || href,
+                "posterUrl": cleanThumb,
+                "backdropUrl": cleanThumb
+            });
         }
         
         var datasendValue = BASE64.encode(JSON.stringify(listURL));
@@ -256,8 +264,14 @@ function parseMovieDetail(html,$url, datasend) {
           }
           var $stream = "";
           var epi = [];
-          var listtext = BASE64.decode(datasend);
-          var listUrl = JSON.parse(listtext);
+          var listUrl = [];
+          try {
+              var listtext = BASE64.decode(datasend);
+              if (listtext) {
+                  var _parsed = JSON.parse(listtext);
+                  if (Array.isArray(_parsed)) listUrl = _parsed;
+              }
+          } catch (e) { listUrl = []; }
           
           // Lọc bỏ link trang chủ (hoặc link chứa dấu / cuối cùng nếu là trang gốc)
           listUrl = listUrl.filter(function(item) {
@@ -280,31 +294,44 @@ function parseMovieDetail(html,$url, datasend) {
           
           //console.log("url: " + $url + "\nraw\n" + JSON.stringify(listUrl));
 
-            for(var $j = 0;$j < listUrl.length;$j++){
-            var link = listUrl[$j];
-            var slug = "tap-" + ($j + 1);
-            var name = "Video " + ($j + 1);
+          // Mỗi /movies/<slug>/ là 1 phim đơn, KHÔNG phải danh sách tập.
+          // Bản cũ lấy toàn bộ link trong list làm "Video 1..N" (sai) -> chỉ dùng phim hiện tại.
+          var playLink = ($url && /\/movies\/[^\/?#]+\/?$/i.test($url)) ? $url : (listUrl[0] || $url);
+          if (playLink) {
             var serverIds = [];
-            /* API server=2 trả Hydrax/Abyss và đã xác nhận Native 200.
-               Đặt Hydrax làm server đầu tiên, PlayKRX18 làm dự phòng. */
-            var serverMap = [
-              { api: 2, name: "Hydrax (Abyss)" },
-              { api: 1, name: "PlayKRX18" }
-            ];
-            for (var $s = 0; $s < serverMap.length; $s++) {
-              var serverUrl = link + (link.indexOf("?") > -1 ? "&" : "?") + "server=" + serverMap[$s].api;
+            // Lấy đúng danh sách server + thứ tự như trang phim (Server 1, 2, ...).
+            // Server 1 của site = playkrx18 (mượt hơn Abyss) nên mặc định chính là nó.
+            var pageOpts = [];
+            var liRe = /<li[^>]*data-nume=['"](\d+)['"][^>]*>([\s\S]*?)<\/li>/gi;
+            var lm;
+            while ((lm = liRe.exec(html)) !== null) {
+              var inner = lm[2];
+              var tM = inner.match(/<span class=['"]title['"]>([\s\S]*?)<\/span>/i);
+              var sM = inner.match(/<span class=['"]server['"]>([\s\S]*?)<\/span>/i);
+              var label = tM ? tM[1].replace(/<[^>]*>/g, "").trim() : ("Server " + lm[1]);
+              var host = sM ? sM[1].replace(/<[^>]*>/g, "").trim() : "";
+              pageOpts.push({ nume: lm[1], name: host ? (label + " · " + host) : label });
+            }
+            if (!pageOpts.length) {
+              pageOpts = [
+                { nume: "1", name: "Server 1 · playkrx18.site" },
+                { nume: "2", name: "Server 2 · Hydrax (Abyss)" }
+              ];
+            }
+            for (var $s = 0; $s < pageOpts.length; $s++) {
+              var serverUrl = playLink + (playLink.indexOf("?") > -1 ? "&" : "?") + "server=" + pageOpts[$s].nume;
               serverIds.push({
                 url: serverUrl,
-                name: serverMap[$s].name,
-                datasend: "server-" + serverMap[$s].api
+                name: pageOpts[$s].name,
+                datasend: "server-" + pageOpts[$s].nume
               });
             }
             episodes.push({
               id: serverIds[0].url,
-              slug: slug,
-              name: name,
+              slug: "full",
+              name: "Xem phim",
               ids: serverIds
-            })
+            });
           }
           servers.push({
             name: "Server",
@@ -406,47 +433,65 @@ function parseDetailResponse(html, url) {
               }
           }
           
-        var server = getparam(url, "server");
-        var linkfetch = "https://kx18.alokillgtv.workers.dev/" + "?title=" + encodeURIComponent(objMV.title || "") + "&year=" + encodeURIComponent(objMV.year || "") + "&idvideo=" + encodeURIComponent(objMV.idvideo || "") + "&country=" + encodeURIComponent(objMV.country || "");
-      console.log("Fetch\n" + linkfetch)
-        var res = httpRequest(linkfetch, {
-            method: "GET",
-            headers: {
-                "Content-Type": "application/x-www-form-urlencoded",
-                "User-Agent": "Mozilla/5.0..."
-            }
-        });     
-        if (res && res.isSuccessful) {
-            console.log("Nội dung body:", res.body);
-            html = res.body;
-        }
+        var server = getparam(url, "server") || "1";
+        var listsub = [];
+        var $embed = null;
+        // Worker kx18: chủ yếu lấy phụ đề; streams dùng làm fallback.
+        try {
+          var linkfetch = "https://kx18.alokillgtv.workers.dev/" + "?title=" + encodeURIComponent(objMV.title || "") + "&year=" + encodeURIComponent(objMV.year || "") + "&idvideo=" + encodeURIComponent(objMV.idvideo || "") + "&country=" + encodeURIComponent(objMV.country || "");
+          console.log("Fetch\n" + linkfetch);
+          var res = httpRequest(linkfetch, {
+              method: "GET",
+              headers: {
+                  "Content-Type": "application/x-www-form-urlencoded",
+                  "User-Agent": "Mozilla/5.0..."
+              }
+          });
+          if (res && res.isSuccessful && res.body) {
+              $embed = JSON.parse(res.body);
+              if ($embed.subtitle) {
+                $embed.subtitle.forEach(function(item, index) {
+                  var name = item.name + (index + 1);
+                  if (name.match(/english/i)) name = "English";
+                  listsub.push({ url: item.url, mimeType: item.mimeType, lang: name });
+                });
+              }
+          }
+        } catch (e) { console.log("kx18 worker: " + e); }
 
         var stream = url;
-        var link = url;
+        var link = "";
         var referer = BASEURL;
         var origin = BASEURL;
         var mimeType = "text/html";
         var isEmbed = false;
         var customjs = "";
-        
-        var $embed = JSON.parse(html);
-        var listsub = [];
-        if($embed.subtitle){
-          $embed.subtitle.forEach(function(item,index){
-            var name = item.name + (index + 1);
-            if(name.match(/english/i)){
-              name = "English";
+
+        // 1) Dooplay API trực tiếp: trả ĐÚNG embed của server người dùng chọn
+        //    (Server 1 = playkrx18, 2 = mov18plus/Abyss, ... Nếu site thêm server mới vẫn lấy được).
+        var _pid = idvideo || (objMV && objMV.idvideo) || "";
+        if (_pid) {
+          try {
+            var dpUrl = "https://krx18.com/wp-json/dooplayer/v2/" + _pid + "/movie/" + server;
+            var dr = httpRequest(dpUrl, { method: "GET", headers: {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+              "Referer": String(url).split("?")[0],
+              "X-Requested-With": "XMLHttpRequest",
+              "Accept": "application/json, text/plain, */*"
+            }});
+            if (dr && dr.isSuccessful && dr.body) {
+              var dj = JSON.parse(dr.body);
+              if (dj && dj.embed_url) link = dj.embed_url;
             }
-            listsub.push({
-              url: item.url,
-              mimeType: item.mimeType,
-              lang: name
-            });
-          });
+          } catch (e) { console.log("dooplay api: " + e); }
         }
-        var index = Number(server) - 1;        
-        link = $embed.streams[index].stream;
-        if(link == "null" || link == null || link.indexOf("helvid.net") > -1){
+        // 2) Fallback: streams từ worker kx18 (2 server cố định).
+        if (!link && $embed && $embed.streams) {
+          var _idx = Number(server) - 1;
+          if ($embed.streams[_idx] && $embed.streams[_idx].stream) link = $embed.streams[_idx].stream;
+        }
+
+        if (!link || link == "null" || link.indexOf("helvid.net") > -1) {
           return JSON.stringify({
             url: "https://vaxplugin.alokillgtv.workers.dev/blankvd.mp4",
             mimeType: "video/mp4",
@@ -478,12 +523,14 @@ function parseDetailResponse(html, url) {
             });
         } 
         else if (link.indexOf("mov18plus") > -1) {
-          var match = link.match(/(?:\/v\/|v=)([a-zA-Z0-9]+)/i);
+          // id Abyss/Hydrax hay chứa "_" và "-" (vd iM_Bb28oKr) -> phải giữ nguyên,
+          // trước đây [a-zA-Z0-9]+ cắt còn "iM" làm abysscdn sai id -> không phát được.
+          var match = link.match(/(?:\/v\/|v=)([A-Za-z0-9_-]+)/i);
           var id = match ? match[1] : "";
           
           stream = "https://abysscdn.com/?v=" + id;
-          /* Hydrax/Abyss là player embed chính: WebView mở trực tiếp để giữ
-             đầy đủ control của Hydrax; Native cũng nhận diện qua isEmbed. */
+          /* Hydrax/Abyss là player embed chính: Native tự giải mã qua AbyssPlayer,
+             WebView thì mở embed để player/sniffer bắt link. */
           isEmbed = true;
           mimeType = "text/html";
       }
@@ -492,6 +539,18 @@ function parseDetailResponse(html, url) {
             mimeType = "application/x-mpegURL";
             referer = "https://cdn.loadvid.com";
             isEmbed = false;
+        }
+        else if (/\.(m3u8|mp4)([?#]|$)/i.test(link)) {
+            // Server khác trả link media trực tiếp.
+            stream = link;
+            mimeType = /\.mp4([?#]|$)/i.test(link) ? "video/mp4" : "application/x-mpegURL";
+            isEmbed = false;
+        }
+        else {
+            // Server lạ (site thêm mới) -> mở embed bằng WebView + sniffer.
+            stream = link;
+            mimeType = "text/html";
+            isEmbed = true;
         }
         console.log("Stream\n" + stream);
         
@@ -528,38 +587,32 @@ function runHydraxWebViewJs() {
 }
 
 function parseEmbedResponse(html, sourceUrl) {
-    
     try {
-        var listsub = [];
-        
-        // SỬA LỖI: Lặp qua 'listsub' thay vì 'rawSubtitles'
-        
-            var data = JSON.parse(html);
+        var s = String(html == null ? "" : html).trim();
+        // Chỉ xử lý khi thực sự là JSON (một số nguồn trả JSON stream).
+        if (s.charAt(0) === "{") {
+            var data = JSON.parse(s);
             var streams = data.streams || [];
             var streamObj = streams[0] || {};
-            var streamUrl = streamObj.url || "";
-            if(streamUrl == ""){
-              videoloi
+            var streamUrl = streamObj.url || streamObj.stream || "";
+            if (streamUrl) {
+                console.log("Embed\n" + streamUrl);
+                return JSON.stringify({
+                    url: streamUrl,
+                    mimeType: "video/mp4",
+                    isEmbed: false,
+                    headers: {}
+                });
             }
-            console.log("Embed\n" + streamUrl);
-
-            return JSON.stringify({
-                url: streamUrl,
-                mimeType: "video/mp4",
-                isEmbed: false,
-                "headers": {
-                "Custom-Js": "console.log('stream hydrax sniffer');SnifferBridge.play('"+streamUrl+"')"
-                }
-            });
+        }
+        // Trang player HTML (playkrx18/hydrax...) -> KHÔNG tự phá stream.
+        // Trả {} để native giữ nguyên embed isEmbed=true (kèm Custom-Js) và chạy
+        // WebView sniffer để bắt m3u8. Trước đây JSON.parse(html) lỗi -> trả blankvd
+        // khiến PlayerScreen phát file trắng.
+        return "{}";
     } catch (e) {
         console.log("parseEmbedResponse[error]: " + e);
-        return JSON.stringify({
-            url: "https://vaxplugin.alokillgtv.workers.dev/blankvd.mp4",
-            mimeType: "video/mp4",
-            isEmbed: false,
-            headers: {},
-            subtitles: []
-        });
+        return "{}";
     }
 }
 
@@ -636,6 +689,23 @@ function runjS() {
         } else if (typeof console !== 'undefined' && console.log) {
           console.log(logMessage);
         }
+      } catch (e) {}
+    }
+
+    // Gửi NỘI DUNG m3u8 cho native khi URL HLS không có đuôi .m3u8
+    // (vd https://m3u8-play-9str.playkrx18.site/hls/.../token) — native isMedia()
+    // sẽ bỏ qua URL này, nên phải đẩy content qua playM3u8Content để sniffer hoàn tất.
+    function vaxSendM3u8(mediaUrl) {
+      try {
+        if (!(window.SnifferBridge && typeof window.SnifferBridge.playM3u8Content === 'function')) return;
+        var u = String(mediaUrl || '');
+        var low = u.toLowerCase();
+        if (low.indexOf('m3u8') === -1 && low.indexOf('/hls/') === -1) return;
+        fetch(u).then(function(r){ return r.text(); }).then(function(t){
+          if (t && t.indexOf('#EXTM3U') === 0) {
+            window.SnifferBridge.playM3u8Content(t, u, JSON.stringify({'Referer': CUSTOM_REFERER, 'Origin': 'https://play.playkrx18.site'}));
+          }
+        }).catch(function(){});
       } catch (e) {}
     }
     `;
@@ -715,6 +785,10 @@ function runjS() {
         // 1. LƯU LINK VÀO QUEUE ĐỂ PHÒNG KHÍ SETVIDEO THẤT BẠI
         snifferQueue.push({ url: absoluteUrl, source: sourceName });
 
+        // 1b. HLS không đuôi -> gửi kèm NỘI DUNG playlist cho native (sniffer native
+        //     bỏ qua URL không có .m3u8; content giúp chốt stream + đúng mime).
+        try { vaxSendM3u8(absoluteUrl); } catch (e) {}
+
         // 2. NẾU BẬT USE_CUSTOM_DECODER -> CHO SETVIDEO CHẠY THỬ TRƯỚC
         if (typeof USE_CUSTOM_DECODER !== 'undefined' && USE_CUSTOM_DECODER && typeof setVideo === 'function') {
           
@@ -779,6 +853,10 @@ function runjS() {
           } 
           else if (window.SnifferBridge && typeof window.SnifferBridge.playVideo === 'function') {
             window.SnifferBridge.playVideo(playUrl, JSON.stringify({ 'Referer': CUSTOM_REFERER, 'Origin': 'https://play.playkrx18.site' }));
+          } 
+          else if (window.SnifferBridge && typeof window.SnifferBridge.play === 'function') {
+            // Bridge native thực tế chỉ có play(url, headersJson) -> gửi thẳng link media.
+            window.SnifferBridge.play(mediaUrl, JSON.stringify({ 'Referer': CUSTOM_REFERER, 'Origin': 'https://play.playkrx18.site' }));
           } 
           else {
             window.location.href = "intent://" + playUrl.replace(/^https?:\\/\\//, '') + "#Intent;scheme=https;type=video/*;end";

@@ -275,63 +275,28 @@ function parseDetailResponse(html, url) {
 
         console.log("parseDetailResponse raw video link: " + dlink);
 
-        // ⭐ Giải quyết redirect và Cookie session của 18porn
-        // Server 18porn /get_file/ sẽ trả về 403 Forbidden nếu không có cookie session (PHPSESSID)
-        // hoặc khi client không follow redirect sang stor18.18porn.sex.
-        // Khi follow 302 sang stor*.18porn.sex/remote_control.php, link MP4 đích phát trực tiếp 200 OK!
-        var resolvedUrl = dlink;
-        if (dlink && dlink.indexOf("/get_file/") !== -1) {
-            var ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
-            var pageUrl = url || BaseURL;
-            var sessCookie = "";
-
-            // Trích xuất cookie PHPSESSID từ HTML nếu có hoặc gọi httpRequest
-            if (typeof httpRequest === "function") {
-                try {
-                    var pageRes = httpRequest(pageUrl, {
-                        method: "GET",
-                        headers: { "User-Agent": ua, "Referer": BaseURL }
-                    });
-                    if (pageRes && pageRes.headers) {
-                        var rawCookie = pageRes.headers["Set-Cookie"] || pageRes.headers["set-cookie"] || "";
-                        var mCookie = String(rawCookie).match(/PHPSESSID=[^;]+/i);
-                        if (mCookie) sessCookie = mCookie[0];
-                    }
-
-                    var getHeaders = {
-                        "User-Agent": ua,
-                        "Referer": BaseURL
-                    };
-                    if (sessCookie) {
-                        getHeaders["Cookie"] = sessCookie;
-                    }
-
-                    var fileRes = httpRequest(dlink, {
-                        method: "GET",
-                        headers: getHeaders
-                    });
-
-                    if (fileRes && fileRes.headers) {
-                        var loc = fileRes.headers["Location"] || fileRes.headers["location"];
-                        if (loc) {
-                            resolvedUrl = loc;
-                            console.log("parseDetailResponse resolved redirect URL: " + resolvedUrl);
-                        }
-                    }
-                } catch (netErr) {
-                    console.log("parseDetailResponse httpRequest follow error: " + netErr);
-                }
+        // KHÔNG gọi httpRequest(dlink) để "theo redirect": native tự follow 302 khi phát,
+        // còn gọi httpRequest vào file MP4 sẽ tải cả file / treo tới timeout (~20s).
+        // Chỉ cần trả link get_file + Referer (ExoPlayer follow 302 sang stor... rồi phát).
+        var headers = {
+            "Referer": "https://www.18porn.sex/",
+            "Origin": "https://www.18porn.sex",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        };
+        // Cookie phiên (PHPSESSID/kt_acctoken) — lấy từ WebView, KHÔNG tốn request.
+        try {
+            if (typeof getCookie === "function") {
+                var _ck = getCookie("https://www.18porn.sex/");
+                if (_ck) headers["Cookie"] = _ck;
             }
-        }
+        } catch (e) {}
+        var resolvedUrl = dlink;
 
         var datareturn = JSON.stringify({
             "url": resolvedUrl,
             "isEmbed": false,
             "mimeType": "video/mp4",
-            "headers": {
-                "Referer": "https://www.18porn.sex",
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            },
+            "headers": headers,
             "subtitles": [] 
         });
 

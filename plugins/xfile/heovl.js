@@ -6,7 +6,7 @@ function getManifest() {
         "id": "heovl",
         "name": "Heovl [XXX]",
         "description": "XXX Hay",
-        "version": "2.3",
+        "version": "2.4",
       	"info": "",
         "baseUrl": "https://heovl.im",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/heovl.png",
@@ -420,46 +420,94 @@ function checkRaw(scriptStr, returnFixed) {
   }
 }
 
+function _hvOrigin(u){ try { var m=String(u||"").match(/^(https?:\/\/[^\/]+)/i); return m?m[1]:""; } catch(e){ return ""; } }
+function _hvAbs(u, origin){ u=String(u||"").trim(); if(!u) return ""; if(/^https?:\/\//i.test(u)) return u; if(u.charAt(0)==="/") return origin+u; return origin+"/"+u; }
+function _hvFetch(url, headers){
+    try{
+        var r = httpRequest(url, { method:"GET", headers: headers||{} });
+        if (typeof r === "string") return { body:r, url:url };
+        if (r && typeof r === "object") return { body:(r.body!=null?String(r.body):""), url:(r.url||url) };
+    }catch(e){}
+    return { body:"", url:url };
+}
+// Bóc window.videoData.sources[].file (player vcast/wogplayer) -> URL media tuyệt đối.
+function _hvVideoDataSrc(body, origin){
+    var b = String(body||"");
+    var m = b.match(/window\.videoData\s*=\s*(\{[\s\S]*?\})\s*;/);
+    var json = m ? m[1] : "";
+    if (json){
+        try{
+            var o = JSON.parse(json);
+            if (o && o.sources && o.sources.length){
+                for (var i=0;i<o.sources.length;i++){
+                    var f = o.sources[i].file || o.sources[i].src || "";
+                    if (f) return _hvAbs(f, origin);
+                }
+            }
+        }catch(e){}
+        var fm = json.match(/"file"\s*:\s*"([^"]+)"/);
+        if (fm) return _hvAbs(fm[1], origin);
+    }
+    var dm = b.match(/https?:\/\/[^\s"'<>]+\.m3u8[^\s"'<>]*/i);
+    if (dm) return dm[0];
+    return "";
+}
 function parseDetailResponse(html,url) {
 console.log("parseDetailResponse[Đang xử lý]: " + url)
-console.log("parseDetailResponse[Raw]: " + html)
     try {
+      var page = (html == null) ? "" : String(html);
+      var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
-      var episodes = [];
-      var  $stream = "";  
-        // 2. Kiểm tra xem có nút bấm server hay không bằng Regex MatchAll
-        // Tìm tất cả các đoạn có data-source="..." trong class button tương ứng
-        var serverRegex = /data-source="([^"]+)"/gi;
-        //var html = document.getElementsByTagName("html")[0].outerHTML;
-        var serverMatches = html.match(serverRegex)
-        
-        if (serverMatches.length > 0) {
-            // Nếu tìm thấy các nút server
-            for (var j = 0; j < serverMatches.length; j++) {
-                var sourcebutton = serverMatches[j]; // Lấy giá trị trong nhóm ngoặc đơn ([^"]+)
-                var sourceUrl = sourcebutton.match(/data-source=["']([\s\S]*?)["']/i);
-                if(sourceUrl && sourceUrl[1]){
-                    $stream = sourceUrl[1];
-                }
+      // 0) Nếu html đã là trang player (có window.videoData) -> lấy m3u8 luôn.
+      var selfSrc = _hvVideoDataSrc(page, _hvOrigin(url));
+      if (selfSrc){
+          return JSON.stringify({ url:selfSrc, mimeType:/\.m3u8(\?|#|$)/i.test(selfSrc)?"application/x-mpegURL":"video/mp4", isEmbed:false, headers:{ "User-Agent":UA, "Referer": _hvOrigin(url)+"/" }, subtitles:[] });
+      }
 
-            }
-        } else {
-            // 3. Nếu không có nút thì tìm iframe
-            var iframeRegex = /class="[^"]*video-player[^"]*"[\s\S]*?iframe\s+src="([^"]+)"/i;
-            var iframeMatch = html.match(iframeRegex);
-            
-            if (iframeMatch && iframeMatch[1]) {
-                $stream = iframeMatch[1];
-            }
-        }        
-        console.log("parseDetailResponse[stream]: " + $stream)
-        return JSON.stringify({
-            url: $stream,
-            isEmbed: true // Vẫn cần fetch tiếp
-        });
+      // 1) Gom các nút server data-source (bỏ qua template JS "' + url + '").
+      var cands = [];
+      var re = /data-source=["']([^"']+)["']/gi, mm;
+      while ((mm = re.exec(page)) !== null){
+          var c = mm[1].replace(/&amp;/g, "&").trim();
+          if (/^https?:\/\//i.test(c) && c.indexOf("' + url") === -1 && cands.indexOf(c) === -1) cands.push(c);
+      }
 
+      // 2) Fetch từng server, server nào có window.videoData.sources -> trả m3u8 trực tiếp.
+      if (typeof httpRequest === "function"){
+          for (var i=0;i<cands.length;i++){
+              var cand = cands[i];
+              var rr = _hvFetch(cand, { "User-Agent":UA, "Referer":"https://heovl.im/" });
+              var base = _hvOrigin((rr.url && /^https?:/i.test(rr.url)) ? rr.url : cand);
+              var src = _hvVideoDataSrc(rr.body, base);
+              if (src){
+                  console.log("parseDetailResponse[resolved]: " + src);
+                  return JSON.stringify({
+                      url: src,
+                      mimeType: /\.m3u8(\?|#|$)/i.test(src) ? "application/x-mpegURL" : "video/mp4",
+                      isEmbed: false,
+                      headers: { "User-Agent":UA, "Referer": base + "/" },
+                      subtitles: []
+                  });
+              }
+          }
+      }
+
+      // 3) Fallback: trả embed đầu tiên + Custom-Js để WebView sniff.
+      var first = cands.length ? cands[0] : "";
+      if (!first){
+          var im = page.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+          if (im) first = im[1];
+      }
+      if (first && first.indexOf("http") !== 0) first = BASEURL + (first.charAt(0)==="/"?"":"/") + first;
+      console.log("parseDetailResponse[embed]: " + first);
+      return JSON.stringify({
+          url: first,
+          isEmbed: true,
+          headers: { "User-Agent":UA, "Referer":"https://heovl.im/", "Custom-Js": (typeof checkRaw==="function" ? checkRaw(runjS(), true) : "") },
+          subtitles: []
+      });
     } catch (e) {
-        return JSON.stringify({ "url": "", "headers": {} });
+        return JSON.stringify({ "url": "", "isEmbed": false, "headers": {} });
     }
 }
 

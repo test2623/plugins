@@ -951,7 +951,10 @@ function articleItem(a, fallbackCover) {
   if (a.like_number) bits.push("赞 " + a.like_number);
   if (sizeLabel(a.size)) bits.push(sizeLabel(a.size));
   var item = {
-    id: String(id),
+    // VIDEO plugin: app không mở trang chi tiết mà lấy thẳng id này để stream.
+    // id phải là URL fetchable (placeholder) chứa ?one=line&id=... để cả native lẫn
+    // webview đều gọi được parseDetailResponse; id số trần sẽ bị loader từ chối.
+    id: PLACEHOLDER + "?one=line&id=" + encodeURIComponent(String(id)) + "&line=0",
     title: liveInfo.title,
     posterUrl: cover,
     backdropUrl: cover,
@@ -1371,6 +1374,11 @@ function parseDetailResponse(html, apiUrl, datasend) {
       return JSON.stringify({ url: BLANK_VIDEO, mimeType: "video/mp4", isEmbed: false, headers: {}, subtitles: [] });
     }
     var id = q.id;
+    // VIDEO plugin: app có thể truyền thẳng id số (không phải URL ?one=line&id=...).
+    if (!id) {
+      var _mm = String(apiUrl || "").match(/(\d{3,})/);
+      if (_mm) id = _mm[1];
+    }
     var idx = parseInt(q.line, 10) || 0;
     var rec = STREAM_CACHE[id];
     if (!rec || Date.now() - rec.ts >= STREAM_TTL) rec = resolveArticle(id);
@@ -1387,6 +1395,38 @@ function parseDetailResponse(html, apiUrl, datasend) {
     });
   } catch (e) {
     log("parseDetailResponse[err]: " + e);
+    return JSON.stringify({ url: BLANK_VIDEO, mimeType: "video/mp4", isEmbed: false, headers: {}, subtitles: [] });
+  }
+}
+
+// Native gọi getStreamLink TRƯỚC parseDetailResponse. Plugin VIDEO dùng id số trực tiếp
+// (không phải URL) nên phải tự resolve ở đây; nếu không sẽ trả blank.
+function getStreamLink(episodeId, datasend) {
+  try {
+    var s = String(episodeId || "");
+    var q = parseQuery(s);
+    var id = q.id;
+    if (!id) {
+      var mm = s.match(/(\d{3,})/);
+      if (mm) id = mm[1];
+    }
+    var idx = parseInt(q.line, 10) || 0;
+    if (!id) throw new Error("ONE no id: " + s.slice(0, 60));
+    var rec = STREAM_CACHE[id];
+    if (!rec || Date.now() - rec.ts >= STREAM_TTL) rec = resolveArticle(id);
+    var lines = (rec && rec.lines) || [];
+    if (!lines.length) throw new Error("ONE no stream line");
+    var line = lines[idx] || lines[0];
+    if (!line || !line.url) throw new Error("ONE no stream url");
+    return JSON.stringify({
+      url: String(line.url),
+      mimeType: mimeOf(line.url),
+      isEmbed: false,
+      headers: { "User-Agent": UA },
+      subtitles: []
+    });
+  } catch (e) {
+    log("getStreamLink[err]: " + e);
     return JSON.stringify({ url: BLANK_VIDEO, mimeType: "video/mp4", isEmbed: false, headers: {}, subtitles: [] });
   }
 }

@@ -357,7 +357,11 @@ function parseMovieDetail(html, apiUrlFull, datasend) {
             slug: "album",
             name: "Xem album ảnh (" + (images.length || "?") + (maxPages > 1 ? " ảnh, " + maxPages + " trang" : " ảnh") + ")",
             thumb: cover,
-            datasend: JSON.stringify({ url: readerUrl, isReader: true })
+            datasend: JSON.stringify({
+                url: readerUrl, isReader: true,
+                title: title, images: images, index: 0,
+                referer: SITE + "/"
+            })
         });
 
         return JSON.stringify({

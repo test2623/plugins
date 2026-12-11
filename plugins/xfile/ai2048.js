@@ -9,7 +9,8 @@ var PRODUCT_ID = "1";
 // API tách host riêng (2048ai.vip/api/v1 giờ trả SPA HTML). Lấy từ bundle frontend.
 var API_BASE = "https://mdaiapi.2346dv1m.work/api/v1";
 
-var M3U8_WORKER = "https://proxym3u8.alokillgtv.workers.dev";
+// Endpoint decode HLS của site (dùng chính host player của 2048ai, ổn định hơn worker cũ).
+var M3U8_DECODE = "https://gwbe.jw5cqzrc.work/api/resource-pool/m3u8/decode/by/path";
 var TRANS_WORKER = "https://trans.alokillgtv02.workers.dev";
 var CACHE_WORKER = "https://transstore.alokillgtv03.workers.dev";
 var TRANS_SEP = "|||";
@@ -37,8 +38,14 @@ function absoluteUrl(path) {
 function proxyImage(u) {
     u = String(u || "").trim();
     if (!u) return "";
-    // ảnh 2048ai trả trực tiếp được (Referer do plugin set); KHÔNG bọc worker vì worker cache theo path → trùng ảnh
-    return absoluteUrl(u);
+    var abs = absoluteUrl(u);
+    // Cover madou bị XOR 100 byte đầu (coverEncrypted) -> giải mã qua worker vaxplugins.
+    // KHÔNG bọc qua proxy ảnh huangguoai: worker đó cache theo PATH (bỏ query lồng nhau)
+    // nên mọi ảnh trả về cùng 1 hình đã cache. Gọi thẳng /api/imgxor (URL unique từng ảnh).
+    if (/^https?:\/\/[^\/]*madou(?:-test)?\.ymkizv84\.work\//i.test(abs)) {
+        return "https://vaxplugins.alokillgtv05.workers.dev/api/imgxor?url=" + encodeURIComponent(abs);
+    }
+    return abs;
 }
 function apiUrl(path) { return API_BASE + path; }
 function httpGetJson(url) {
@@ -72,17 +79,29 @@ function videoUrl(id) { return SITE + "/videos/" + id; }
 
 // videoUrl (storage path) → URL proxy m3u8 tuyệt đối (native tự tải, không qua worker)
 function streamUrl(path) {
-    var v = String(path || "");
-    if (!v) return "";
-    if (/^https?:\/\//i.test(v)) { var h = v.match(/^https?:\/\/[^\/]+/i); if (h) v = v.substring(h[0].length); }
-    v = v.replace(/^\/+/, "");
-    if (v.indexOf(".m3u8") !== -1) {
-        // Proxy gốc qua worker, path kết thúc .m3u8 để ExoPlayer nhận HLS (path quyết định extractor,
-        // không phải query). Worker tự thêm UA/Referer + rewrite segment/key (tải được không cần header).
-        var raw = apiUrl("/m3u8/proxy?path=" + encodeURIComponent(v));
-        return M3U8_WORKER + "/hls/master.m3u8?url=" + encodeURIComponent(raw);
+    var full = String(path || "").trim();
+    if (!full) return "";
+    var v = full;
+    // Nếu đã là URL decode/proxy của site -> lấy lại tham số path bên trong.
+    var dm = v.match(/(?:\/api\/v1\/m3u8\/proxy|\/m3u8\/decode\/by\/path)\?(?:[^#]*&)?path=([^&]+)/i);
+    if (dm) { try { v = decodeURIComponent(dm[1]); } catch (e) { v = dm[1]; } }
+    // Bỏ scheme + host, chỉ giữ path(+query) để đưa vào endpoint decode.
+    if (/^https?:\/\//i.test(v)) {
+        var mm = v.match(/^https?:\/\/[^\/]+(\/[^?#]*)?(\?[^#]*)?/i);
+        v = ((mm && mm[1]) ? mm[1] : "") + ((mm && mm[2]) ? mm[2] : "");
     }
-    return absoluteUrl(path);
+    v = v.replace(/^\/+/, "");
+    if (!v) return full;
+    var noQuery = v.split("?")[0].toLowerCase();
+    // Không phải HLS (mp4/khác) -> trả URL gốc cho player.
+    if (noQuery.indexOf(".m3u8") === -1) {
+        return /^https?:\/\//i.test(full) ? full : absoluteUrl(full);
+    }
+    // HLS: mirror logic player của site — preview qua proxy API, còn lại qua endpoint decode.
+    if (/^short-drama-preview\//i.test(v)) {
+        return apiUrl("/m3u8/proxy?path=" + encodeURIComponent(v));
+    }
+    return M3U8_DECODE + "?path=" + encodeURIComponent(v);
 }
 function withStream(pageUrl, stream) { return stream ? pageUrl + "?stream=" + encodeURIComponent(stream) : pageUrl; }
 function streamParam(u) {
@@ -246,7 +265,13 @@ function parseCategoriesResponse(html, apiUrlFull) {
         var data = (j && j.data) ? j.data : (Array.isArray(j) ? j : []);
         var out = [];
         for (var i = 0; i < data.length; i++) {
-            if (!data[i] || data[i].enabled === false || !data[i].id) continue;
+            if (!data[i] || data[i].enabled === false) continue;
+            // Chấp nhận cả dạng API ({id}) lẫn dạng primary đã dựng sẵn ({name,slug}).
+            if (data[i].slug && !data[i].id) {
+                out.push({ name: data[i].name || data[i].title || data[i].slug, slug: data[i].slug });
+                continue;
+            }
+            if (!data[i].id) continue;
             // dịch tên thể loại
             var nm = data[i].name || ("Thể loại " + data[i].id);
             out.push({ name: nm, slug: "video:" + data[i].id });
