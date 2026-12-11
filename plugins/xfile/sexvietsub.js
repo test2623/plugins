@@ -317,7 +317,10 @@ function parseMovieDetail(html, url) {
         // === BƯỚC 2: TRÍCH XUẤT THÔNG TIN PHIM ===
         var $doc = _$(html);
         var id = url;
-        var posterUrl = BASEURL + $doc.find(".entry-content img").attr("src");
+        var posterUrl = (function(src){
+          src = String(src || "");
+          return /^https?:/i.test(src) ? src : BASEURL + src;
+        })($doc.find(".entry-content img").attr("src"));
         var backdropUrl = posterUrl;
         var title = $doc.find(".header-title").text();
         var description =  $doc.find(".entry-content article").text();
@@ -348,7 +351,8 @@ function parseMovieDetail(html, url) {
         var servers = [];
         var episodes = [];
         $doc.find("a.server").each(function(index, key){
-            var id = BASEURL + this.attr("data-link");
+            var dl = String(this.attr("data-link") || "");
+            var id = /^https?:/i.test(dl) ? dl : BASEURL + dl;
             var name = "Nguồn " + (index + 1);
             var slug = "sv-" + (index + 1);
             episodes.push({
@@ -399,8 +403,28 @@ function parseMovieDetail(html, url) {
 function parseDetailResponse(html, url) {
   try {
     console.log("parseDetailResponse dang xu ly: " + url);
-    var $doc = _$(html);
-    var stream = BASEURL + $doc.find("a.server").eq(0).attr("data-link");;
+    // Nếu app đã có sẵn link media trực tiếp (.m3u8/.mp4) và KHÔNG có HTML trang xem
+    // (parseMovieDetail set episode.id = link m3u8) → trả thẳng, KHÔNG ghép BASEURL vào
+    // (trước đây ghép thành "https://z.sexvietsubs.blog" → player fail).
+    var direct = String(url || "");
+    if ((!html || String(html).length < 50) &&
+        /^https?:\/\/.+\.(?:m3u8|mp4)(?:[?#]|$)/i.test(direct)) {
+      return JSON.stringify({
+        url: direct,
+        mimeType: /\.mp4(?:[?#]|$)/i.test(direct) ? "video/mp4" : "application/x-mpegURL",
+        isEmbed: false,
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+          Referer: BASEURL
+        },
+        subtitles: []
+      });
+    }
+        var $doc = _$(html);
+        var stream = (function(dl){
+          dl = String(dl || "");
+          return /^https?:/i.test(dl) ? dl : BASEURL + dl;
+        })($doc.find("a.server").eq(0).attr("data-link"));
     console.log("stream: " + stream)
     return JSON.stringify({
       url: stream,

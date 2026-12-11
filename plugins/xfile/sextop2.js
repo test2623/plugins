@@ -329,10 +329,25 @@ function parseMovieDetail(html) {
 function parseDetailResponse(html, fallbackUrl) {
     try {
         console.log('[sextop2] parseDetailResponse url=', fallbackUrl || '', 'htmlLen=', (html || '').length);
-        var endpointMatch = (fallbackUrl || '').match(/\/wp-json\/sextop1\/player\//i);
-        if (endpointMatch) {
+        // Xác định endpoint player: có thể app truyền thẳng endpoint, HOẶC truyền trang phim
+        // (khi app dùng movie.id làm episode). Cả 2 đều phải ra được endpoint để lấy m3u8 thật.
+        var endpointUrl = "";
+        if (/\/wp-json\/sextop1\/player\//i.test(fallbackUrl || "")) {
+            endpointUrl = fallbackUrl;
+        } else if (html) {
+            var pidM = html.match(/\bpostid-(\d+)\b/i)
+                || html.match(/data-post-id=["'](\d+)["']/i)
+                || html.match(/data-id=["'](\d+)["']/i)
+                || html.match(/id=["']post-(\d+)["']/i);
+            if (pidM) {
+                var hostM = String(fallbackUrl || BASEURL).match(/^https?:\/\/[^\/]+/i);
+                var epHost = hostM ? hostM[0] : BASEURL;
+                endpointUrl = epHost + "/wp-json/sextop1/player/?id=" + pidM[1] + "&server=1";
+            }
+        }
+        if (endpointUrl) {
             // Endpoint này cần được gọi bằng httpRequest để giữ đúng header/cookie của plugin.
-            var response = typeof httpRequest === 'function' ? httpRequest(fallbackUrl, {
+            var response = typeof httpRequest === 'function' ? httpRequest(endpointUrl, {
                 method: 'GET',
                 headers: {
                     'Accept': 'application/json, text/javascript, */*; q=0.01',
@@ -342,14 +357,14 @@ function parseDetailResponse(html, fallbackUrl) {
                 }
             }) : null;
             var endpointBody = response && response.body ? String(response.body) : String(html || '');
-            console.log('[sextop2] player request status=', response && response.status, 'ok=', response && response.isSuccessful, 'bodyLen=', endpointBody.length);
+            console.log('[sextop2] player endpoint=', endpointUrl, 'status=', response && response.status, 'bodyLen=', endpointBody.length);
             var endpointData = endpointBody.match(/(?:file|src)\s*:\s*['"]([^'"]+\.m3u8[^'"]*)['"]/i)
                 || endpointBody.match(/https?:\\?\/\\?\/[^'"\\s]+\.m3u8[^'"\\s]*/i);
-            var endpointUrl = endpointData ? (endpointData[1] || endpointData[0]) : '';
-            endpointUrl = endpointUrl.replace(/\\\//g, '/').replace(/\\\\/g, '').replace(/[\\'"<>),;]+$/g, '');
-            if (endpointUrl) {
-                console.log('[sextop2] player HLS=', endpointUrl);
-                return JSON.stringify({ url: endpointUrl, isEmbed: false, mimeType: 'application/x-mpegURL', headers: { 'Referer': BASEURL + '/', 'Origin': BASEURL }, subtitles: [] });
+            var endpointHls = endpointData ? (endpointData[1] || endpointData[0]) : '';
+            endpointHls = endpointHls.replace(/\\\//g, '/').replace(/\\\\/g, '').replace(/[\\'"<>),;]+$/g, '');
+            if (endpointHls) {
+                console.log('[sextop2] player HLS=', endpointHls);
+                return JSON.stringify({ url: endpointHls, isEmbed: false, mimeType: 'application/x-mpegURL', headers: { 'Referer': BASEURL + '/', 'Origin': BASEURL }, subtitles: [] });
             }
             console.log('[sextop2] player response không có m3u8');
         }

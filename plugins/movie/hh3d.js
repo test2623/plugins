@@ -4,8 +4,8 @@
 // =============================================================================
 
 var iddomain = "hh3d";
-var BASEURL = "https://hoathinh3d.pw";
-var DEFAULT_URL = "https://hoathinh3d.pw";
+var BASEURL = "https://hoathinh3d.si";
+var DEFAULT_URL = "https://hoathinh3d.si";
 
 if (typeof httpRequest === "function") {
     try {
@@ -463,9 +463,14 @@ function hh3dHeaderObject() {
 // Value được encode để dấu '&', '|', ';', '=' trong Cookie/UA không phá cú pháp.
 function hh3dPipeHeaders(url) {
     var headers = hh3dApiHeaders();
+    // Native (vaxplayer) fetch bằng UA HH3D_UA (Android) → Cloudflare trả 403.
+    // Chỉ UA tối giản "Mozilla/5.0" + đủ sec-fetch mới qua (đã kiểm chứng 200).
+    // Gom Hết không bị vì hh3dFetchTrying tự thử UA tối giản, nhưng pipe header thì cố định.
     var parts = [];
     for (var i = 0; i < headers.length; i++) {
-        parts.push(encodeURIComponent(headers[i][0]) + "=" + encodeURIComponent(headers[i][1]));
+        var k = headers[i][0], v = headers[i][1];
+        if (String(k).toLowerCase() === "user-agent") v = "Mozilla/5.0";
+        parts.push(encodeURIComponent(k) + "=" + encodeURIComponent(v));
     }
     return url + "|" + parts.join("&");
 }
@@ -496,10 +501,9 @@ function hh3dDirectList(url) {
 }
 
 function hh3dListRequest(url) {
-    // Native QuickJS KHÔNG có `window`; WebView thì có (kể cả khi chạy on-device
-    // với vax.local nên __VAX_WEB_MODE__ có thể false). Vì vậy chỉ cần check window.
-    var isWeb = (typeof window !== "undefined");
-    if (isWeb && typeof httpRequest === "function") return hh3dDirectList(url);
+    // Chỉ WebView THẬT mới nhận JSON trực tiếp. Native (Gom Hết + vaxplayer) có `window`
+    // nhưng __VAX_WEB_MODE__=false → phải trả URL + pipe header.
+    if (hh3dIsRealWeb() && typeof httpRequest === "function") return hh3dDirectList(url);
     var piped = hh3dPipeHeaders(url);
     log("getUrlList native pipe=" + piped.substring(0, 200));
     return piped;
@@ -507,19 +511,25 @@ function hh3dListRequest(url) {
 
 // Trang HTML (chi tiết / xem phim / tìm kiếm) trên native cũng phải gắn header.
 // WebView trả URL sạch vì movie-module WebView không xử lý pipe header.
+// TRUE chỉ khi chạy trong WebView THẬT (movie-module web nhận JSON trực tiếp từ getUrlList).
+// Native (Gom Hết QuickJS shim + vaxplayer) đều có `window` nhưng __VAX_WEB_MODE__=false →
+// KHÔNG trả JSON (chúng chỉ nhận URL string). Phân biệt bằng cờ này, không bằng typeof window.
+function hh3dIsRealWeb() {
+    try {
+        return (typeof window !== "undefined") && window.__VAX_WEB_MODE__ === true;
+    } catch (e) { return false; }
+}
+
 function hh3dHtmlUrl(cleanUrl) {
-    var isWeb = (typeof window !== "undefined");
-    if (isWeb) return cleanUrl;
+    if (hh3dIsRealWeb()) return cleanUrl;
     return hh3dPipeHeaders(cleanUrl);
 }
 
 // URL danh sách dạng HTML (trang chủ / thể loại / tìm kiếm):
-// - Native: trả URL + pipe header để OkHttp fetch.
-// - WebView: tự fetch bằng httpRequest rồi trả JSON {"items":...} để movie-module
-//   dùng nhánh "JSON trực tiếp", tránh CORS và header mặc định của Worker.
+// - Native (Gom Hết + vaxplayer): trả URL + pipe header để OkHttp fetch (UA Mozilla/5.0).
+// - WebView thật: tự fetch bằng httpRequest rồi trả JSON {"items":...}.
 function hh3dListUrl(cleanUrl) {
-    var isWeb = (typeof window !== "undefined");
-    if (isWeb && typeof httpRequest === "function") return hh3dDirectList(cleanUrl);
+    if (hh3dIsRealWeb() && typeof httpRequest === "function") return hh3dDirectList(cleanUrl);
     return hh3dPipeHeaders(cleanUrl);
 }
 
@@ -589,25 +599,25 @@ function parseListResponse(html, url) {
         var trimmed = String(html || "").trim();
         log("parseListResponse url=" + (url || "") + " len=" + trimmed.length
             + " head=" + trimmed.substring(0, 80).replace(/[\r\n]+/g, " "));
-        if (/just a moment|cf-chl-|challenge-platform|cloudflare/i.test(trimmed.substring(0, 4096))) {
-            log("CLOUDFLARE BLOCK: domain trả challenge 403, thử fetch lại bằng httpRequest");
-            // App fetch bằng OkHttp default không đủ header → tự fetch lại kèm header WebView.
+        if (hh3dLooksBlocked(trimmed)) {
+            log("CLOUDFLARE BLOCK: domain trả challenge, thử fetch lại bằng httpRequest (UA tối giản)");
+            // App fetch bằng OkHttp default (UA Windows/Android) → Cloudflare challenge.
+            // Tự fetch lại qua httpRequest với hh3dFetchTrying (thử UA "Mozilla/5.0").
             try {
                 if (typeof httpRequest === "function") {
-                    var hhHeaders = hh3dHeaderObject();
                     var cleanUrl = String(url || "").split("|")[0];
-                    var retryRes = httpRequest(cleanUrl, { method: "GET", headers: hhHeaders });
+                    var retryRes = hh3dFetchTrying(cleanUrl, "GET", hh3dHeaderObject(), null, false);
                     var retryBody = retryRes && retryRes.body ? String(retryRes.body) : "";
                     log("parseListResponse refetch status=" + (retryRes && retryRes.status)
                         + " len=" + retryBody.length);
-                    if (retryBody && !/just a moment|cf-chl-|challenge-platform/i.test(retryBody.substring(0, 4096))) {
+                    if (retryBody && !hh3dLooksBlocked(retryBody)) {
                         trimmed = retryBody.trim();
                     }
                 }
             } catch (eRetry) {
                 log("parseListResponse refetch lỗi=" + eRetry.message);
             }
-            if (/just a moment|cf-chl-|challenge-platform|cloudflare/i.test(trimmed.substring(0, 4096))) {
+            if (hh3dLooksBlocked(trimmed)) {
                 log("CLOUDFLARE BLOCK: fetch lại vẫn challenge, không phải lỗi parser");
                 return JSON.stringify({ items: [], pagination: { currentPage: currentPage, totalPages: 1 }, error: "cloudflare" });
             }
@@ -979,7 +989,13 @@ function fetchWithHeaders(url, opts) {
 function hh3dLooksBlocked(body) {
     var b = String(body || "");
     if (!b) return true;
-    return /just a moment|cf-chl-|challenge-platform|cf-mitigated/i.test(b.substring(0, 4096));
+    var head = b.substring(0, 4096);
+    if (/just a moment|cf-chl-|challenge-platform|cf-mitigated/i.test(head)) return true;
+    // Managed challenge kiểu Next.js: <html lang="en" ...class="xxxx_variable...">,
+    // KHÔNG chứa marker nguồn. Trang thật luôn lang="vi" và có "hoathinh3d".
+    if (/<html[^>]*lang=["']en/i.test(head) && /_variable/.test(head) &&
+        !/hoathinh3d/i.test(head)) return true;
+    return false;
 }
 
 // Cloudflare chặn theo UA/fingerprint: UA Android có thể bị challenge ở player.php

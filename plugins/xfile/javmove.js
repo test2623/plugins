@@ -1,3 +1,4 @@
+
 var SITE = "https://javmove.com";
 var UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0.1 Mobile/15E148 Safari/604.1";
 var WATCH_REF = "https://javquick.com/";
@@ -45,7 +46,7 @@ function getManifest() {
     return JSON.stringify({
       "id": "javmove",
       "name": "JAVMove [XXX]",
-      "version": "1.1",
+      "version": "1.2",
       "author": "alokillgtv",
       "info": "JAVMove - watch JAV movies online",
       "baseUrl": SITE,
@@ -277,12 +278,21 @@ function parseDetailResponse(html, url, datasend) {
       return JSON.stringify({ url: "", isEmbed: false, headers: {}, subtitles: [] });
     }
 
-    var raw = httpGet(SITE + "/watch?token=" + encodeURIComponent(token), { "Referer": WATCH_REF });
+    // &mse=0 -> server trả MP4 trực tiếp (thay vì chuỗi DRM "ticket|iv|url" cho MSE/wasm).
+    var raw = httpGet(SITE + "/watch?token=" + encodeURIComponent(token) + "&mse=0", { "Referer": WATCH_REF });
     var play = String(raw || "").trim();
     if (play.indexOf("http") !== 0) {
-      // lỡ nhận html/nhầm -> thử bóc url trong body
-      var m = String(raw || "").match(/https?:\/\/[^\s"'<>]+?\.(?:m3u8|mp4)[^\s"'<>]*/);
-      if (m) { play = m[0]; }
+      // Fallback: có thể là chuỗi "ticket|iv|url1|url2" -> chọn phần http đầu tiên.
+      var parts = play.split("|").map(function (x) { return x.trim(); }).filter(Boolean);
+      var httpPart = "";
+      for (var i = 0; i < parts.length; i++) {
+        if (parts[i].indexOf("http://") === 0 || parts[i].indexOf("https://") === 0) { httpPart = parts[i]; break; }
+      }
+      if (httpPart) { play = httpPart; }
+      else {
+        var m = play.match(/https?:\/\/[^\s"'|<>]+/);
+        if (m) { play = m[0]; }
+      }
     }
     logIt("play token=" + token + " => " + play);
 

@@ -1,3 +1,4 @@
+
 var BASEURL = "https://nguon.vsphim.com";
 var BASEAPI = "https://nguon.vsphim.com";
 var BASELINK = BASEAPI;
@@ -9,7 +10,7 @@ function getManifest() {
         return JSON.stringify({
             "id": "vsphim",
             "name": "VSPHIM [MOVIE]",
-            "version": "2.3",
+            "version": "2.4",
             "author": "Alokillgtv",
             "baseUrl": "https://nguon.vsphim.com",
             "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/vsphim.png",
@@ -324,6 +325,22 @@ function parseMovieDetail(html, url) {
 }
 
 // ===== HÀM TẠO XỬ LÝ STREAM PHIM =====
+// Fetch 1 URL -> text, tuong thich ca 2 kieu httpRequest cua app:
+//  - gomhet/vaxview: httpRequest(url, {method,headers}) -> {status,body,...}
+//  - mot so ban cu:  httpRequest(url, "GET", headers, "") -> string
+function _vsFetch(url, headers) {
+    try {
+        var r = httpRequest(url, { method: "GET", headers: headers || {} });
+        if (typeof r === "string") {
+            return r;
+        }
+        if (r && typeof r === "object") {
+            return (r.body != null) ? String(r.body) : "";
+        }
+    } catch (e) {}
+    return "";
+}
+
 function parseDetailResponse(html, url) {
     console.log("parseDetailResponse dang xu ly: " + url);
 
@@ -344,14 +361,19 @@ function parseDetailResponse(html, url) {
                         var targetEmbed = sData[0].link_embed || sData[0].link_m3u8 || "";
                         if (targetEmbed) {
                             console.log("[vsphim] Nhận JSON API phim trong parseDetailResponse -> Chuyển sang embed:", targetEmbed);
-                            // Nếu trong môi trường Native hỗ trợ httpRequest đồng bộ:
+                            // Fetch embed natively roi bóc m3u8. Dùng object-form httpRequest
+                            // (tra ve {body}) de chay duoc ca vaxplayer lan gomhet.
                             if (typeof httpRequest === "function") {
-                                var embedHtml = httpRequest(targetEmbed, "GET", defaultHeaders, "");
-                                if (embedHtml) {
-                                    return parseDetailResponse(embedHtml, targetEmbed);
+                                var embedHtml = _vsFetch(targetEmbed, defaultHeaders);
+                                if (embedHtml && embedHtml.length > 50) {
+                                    var resolved = parseDetailResponse(embedHtml, targetEmbed);
+                                    try {
+                                        var rj = JSON.parse(resolved);
+                                        if (rj && rj.url) { return resolved; }
+                                    } catch (rjE) {}
                                 }
                             }
-                            // Nếu là môi trường webview / player loader tiếp tục resolve embed
+                            // Fallback: trả embed để player tự mở WebView
                             return JSON.stringify({
                                 url: targetEmbed,
                                 isEmbed: true,

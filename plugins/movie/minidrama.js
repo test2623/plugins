@@ -258,12 +258,16 @@ function parseDetailResponse(raw, url) {
     try { stream = decodeURIComponent(escape(atob(encoded.replace(/\s/g, "")))); } catch (e) {}
   }
   if (!stream) {
-    var direct = source.match(/https?:\/\/[^'"\s]+\.m3u8[^'"\s]*/i);
+    var direct = source.match(/https?:\/\/[^'"\s]+\.(?:m3u8|mp4)[^'"\s]*/i);
     stream = direct ? direct[0] : "";
   }
+  // Mime PHẢI khớp loại file: nhiều tập trả .mp4 trực tiếp (browser xem được) nhưng trước đây
+  // luôn khai báo application/x-mpegURL → ExoPlayer parse như HLS → MANIFEST_MALFORMED.
+  var pathLower = String(stream || "").split("?")[0].split("#")[0].toLowerCase();
+  var outMime = pathLower.indexOf(".m3u8") > -1 ? "application/x-mpegURL" : "video/mp4";
   var subtitles = parseSubtitlesFromM3u8(stream);
-  logPhimMini("stream found=" + !!stream + " subs=" + subtitles.length + " url=" + String(url || "").slice(0, 120));
-  return JSON.stringify({ url: stream, mimeType: "application/x-mpegURL", isEmbed: false,
+  logPhimMini("stream found=" + !!stream + " subs=" + subtitles.length + " mime=" + outMime + " url=" + String(url || "").slice(0, 120));
+  return JSON.stringify({ url: stream, mimeType: outMime, isEmbed: false,
     headers: { "Referer": BASEURL + "/", "User-Agent": UA }, subtitles: subtitles });
 }
 

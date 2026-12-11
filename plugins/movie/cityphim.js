@@ -13,7 +13,7 @@ function getManifest() {
       "info": "Nguồn phim mới ra, cũng khá nhiều phim và servers dự phòng.",
       "baseUrl": BASEURL,
       "headers":{
-          "X-VAX-YB": ""
+          "X-VAX-YB": "deo_co_gi_de_coi"
       },
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/cityphim.png",
       "isEnabled": true,
@@ -291,7 +291,7 @@ function parseMovieDetail(html, url) {
         var fetchRes = httpRequest(iframePageUrl, {
             headers: {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                "X-VAX-YB": ""
+                "X-VAX-YB": "deo_co_gi_de_coi"
             }
         });
 
@@ -376,7 +376,7 @@ function parseMovieDetail(html, url) {
 
         var workerRes = httpRequest(workerUrl, {
             headers: {
-                "X-VAX-YB": "",
+                "X-VAX-YB": "deo_co_gi_de_coi",
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
             }
         });
@@ -484,7 +484,7 @@ function parseMovieDetail(html, url) {
                     var sUrl = "https://moviedb.alokillgtv.workers.dev/api/themoviedb"
                              + "?endpoint=" + encodeURIComponent("tv/" + tmdbId + "/season/" + s)
                              + "&language=vi-VN";
-                    var sRes = httpRequest(sUrl, { headers: { "X-VAX-YB": "" } });
+                    var sRes = httpRequest(sUrl, { headers: { "X-VAX-YB": "deo_co_gi_de_coi" } });
                     if (sRes && sRes.isSuccessful) {
                         try {
                             var sData = JSON.parse(sRes.body);

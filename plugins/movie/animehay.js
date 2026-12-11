@@ -1,3 +1,4 @@
+
 //var BASEURL = "https://animehay11.site"; 
 var iddomain = "animehay"
 BASEURL = "https://vkey.vn/" + iddomain;

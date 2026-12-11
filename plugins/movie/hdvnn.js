@@ -373,7 +373,7 @@ function hdvnnHttp(url, opts) {
 // Gọi qua PROXY WORKER (Cloudflare IP) — ĐÂY là cách webview/native gốc chạy được:
 // hdvnn chặn IP lạ, nhưng IP Cloudflare của worker thì qua. Proxy trả {success,status,data}.
 var HDVNN_PROXY = "https://tester.alokillgtv04.workers.dev/api/proxy";
-var HDVNN_PROXY_TOKEN = "";
+var HDVNN_PROXY_TOKEN = "vax_yb_token_2030_1990";
 function hdvnnProxyPost(targetUrl, bodyStr, headers) {
   if (typeof httpRequest !== "function") return null;
   try {

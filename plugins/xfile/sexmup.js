@@ -1,14 +1,16 @@
 // =============================================================================
 // VAAPP Plugin - SEX MUP (Bản vá chuẩn hóa theo cấu trúc Core mới nhất)
 // =============================================================================
-BASEURL = "https://sexmupxinh.net";
+var iddomain = "sexmup"
+NEWDOMAIN = true;
+BASEURL = "https://phim.gaimupvc.com";
 DEV = "true";
 function getManifest() {
     return JSON.stringify({
         "id": "sexmup",          
         "name": "sexmup [XXX]",
         "description": "XXX Hay",
-        "version": "2.4",      
+        "version": "2.7",      
       	"info": "",
         "baseUrl": "https://sexmupxinh.net",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/sexmup.png", 
@@ -20,6 +22,21 @@ function getManifest() {
         "playerType": "exoplayer"
     });
 }
+if (NEWDOMAIN) {
+    if (typeof httpRequest === "function") {
+        var res = httpRequest("https://vaxplugin.alokillgtv.workers.dev/jsonStore/domain.json?debug=9780752&time=2323", {
+            method: "POST"
+        });
+        if (res && res.isSuccessful) {
+            var resobj = JSON.parse(res.body);
+            if (resobj[iddomain]) {
+                BASEURL = resobj[iddomain].new;
+            }
+        } 
+    } 
+} 
+BASELINK = BASEURL;
+console.log("BASEURL " + BASEURL);
 /*
 { "slug": "phim-sex-hiep-dam", "title": "Hiếp Dâm", "type": "Horizontal" },
         { "slug": "phim-sex-loan-luan", "title": "Loạn Luân", "type": "Horizontal" },
@@ -170,28 +187,31 @@ function getUrlYears() { return ""; }
 function parseListResponse(html) {
     try {
         var items = [];
-        // ĐÃ SỬA: Chỉ bóc cụm nội dung bên trong thẻ <img> để không bị bẫy mất item không có data-src
-        var regex = /class="video-list"[\s\S]*?a\s+title="([^"]+)"[\s\S]*?href="([^"]+)"[\s\S]*?<img[^>]*class="video-image[^"]*"([^>]*)/g;
-        var match;
+        // Theme moi: li.item-movie > a[title][href] > img.movie-thumbnail.video-image
+        var regex = /class="item-movie"[\s\S]*?<a\s+title="([^"]+)"\s+href="([^"]+)"[\s\S]*?(<img[^>]*class="[^"]*video-image[^"]*"[^>]*>)/g;
+        var imgSrcRegex = /\bsrc="([^"]+)"/i;
+        var dataSrcRegex = /\bdata-src="([^"]+)"/i;
         var imageRegex = /\.(jpg|jpeg|png|gif|webp|bmp)(\?.*)?$/i;
+        var match;
+        var seen = {};
         
         while ((match = regex.exec(html)) !== null) {
             var title = match[1].trim();
             var id = match[2];
-            var imgTagContent = match[3];
+            var imgTag = match[3];
 
-            // Tìm thuộc tính src và data-src riêng lẻ
-            var srcMatch = imgTagContent.match(/src="([^"]+)"/i);
-            var dataSrcMatch = imgTagContent.match(/data-src="([^"]+)"/i);
+            var srcMatch = imgTag.match(imgSrcRegex);
+            var dataSrcMatch = imgTag.match(dataSrcRegex);
 
             var lurl1 = srcMatch ? srcMatch[1].replace(/&amp;/g, '&') : "";
             var lurl2 = dataSrcMatch ? dataSrcMatch[1].replace(/&amp;/g, '&') : "";
 
-            // ĐÃ SỬA: Sửa lại chính xác tên biến lurl1 và lurl2
             var limg = (lurl1 && imageRegex.test(lurl1)) ? lurl1 : 
                        (lurl2 && imageRegex.test(lurl2)) ? lurl2 : 
                        "https://sexmupxinh.net/file/cover/ong-chu-dam-duc-lua-em-nu-sinh-vao-cuoc-may-mua-tao-bao.jpg";
-           
+
+            if (seen[id]) continue;
+            seen[id] = true;
             items.push({
                 "id": id,          
                 "title": title, 
@@ -204,24 +224,22 @@ function parseListResponse(html) {
         var totalPages = 1;
 
         if (html) {
-            var currentMatch = html.match(/class="pagenavi"[\s\S]*?class="active"[\s\S]*?>(\d+)<\/a>/i);
-            var maxMatch = html.match(/>(\d+)<\/a><a[^>]*>→<\/a>/i);
-
-            if (currentMatch && currentMatch[1]) {
-                currentPage = parseInt(currentMatch[1], 10);
-            }
-            if (maxMatch && maxMatch[1]) {
-                totalPages = parseInt(maxMatch[1], 10);
+            var curMatch = html.match(/class="currentpage"[^>]*>\s*(\d+)\s*<\/a>/i);
+            if (curMatch && curMatch[1]) currentPage = parseInt(curMatch[1], 10);
+            var pageNums = html.match(/\/page\/(\d+)\//g) || [];
+            for (var pi = 0; pi < pageNums.length; pi++) {
+                var pn = parseInt(pageNums[pi].replace(/[^0-9]/g, ""), 10);
+                if (pn > totalPages) totalPages = pn;
             }
         }
 
         return JSON.stringify({
             "items": items,
             "pagination": { 
-                "currentPage": 1, 
-                "totalPages": 99999,    
-                "totalItems":  24 * totalPages,
-                "itemsPerPage": 24
+                "currentPage": currentPage, 
+                "totalPages": totalPages,    
+                "totalItems":  items.length * totalPages,
+                "itemsPerPage": items.length || 24
             }
         });
     } catch (e) {
@@ -286,7 +304,8 @@ function parseDetailResponse(html, apiUrl) {
         // The detail page creates the player URL asynchronously; resolve it natively
         // so ExoPlayer receives the actual HLS playlist instead of the embed page.
         if (playerId && typeof httpRequest === "function") {
-            var proxyUrl = BASEURL + "/player-proxy.php?id=" + encodeURIComponent(playerId);
+            // Endpoint hien tai la /player.php (tra ve embed URL), /player-proxy.php cu da 404.
+            var proxyUrl = BASEURL + "/player.php?id=" + encodeURIComponent(playerId);
             var proxy = httpRequest(proxyUrl, {
                 method: "GET",
                 headers: {

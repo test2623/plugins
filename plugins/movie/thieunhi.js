@@ -8,12 +8,12 @@
 // QuickJS không có storage bền nên KHÔNG tự lưu token; mỗi lần cần thì hỏi Worker.
 // =============================================================================
 var WORKER_URL = "https://tokenvip.alokillgtv04.workers.dev"; // Worker lưu token
-var WORKER_KEY = "";                          // header X-VAX-YB
+var WORKER_KEY = "deo_co_gi_de_coi";                          // header X-VAX-YB
 
 var API_HOST   = "https://api.fptplay.net";
 var API_VER    = "v7.1_w";           // "v7.1_dapp" nếu chạy trong Tauri app
 var API_BASE   = API_HOST + "/api/" + API_VER;
-var SIGN_SECRET = "";
+var SIGN_SECRET = "6ea6d2a4e2d3a4bd5e275401aa086d";
 var WEB        = "https://fptplay.vn";
 var ANIME_PAGE_ID = "6a28e2611bd34e6814d33f44"; // page "children" (Trang/Thiếu nhi)
 var DEVICE = "web(version:19.3.0)";

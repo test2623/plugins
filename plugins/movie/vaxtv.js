@@ -2,7 +2,7 @@ var iddomain = "bilutv"
 BASEURL = "https://vaxplugin.alokillgtv02.workers.dev/tv/index.html"
 NEWDOMAIN = false;
 var GAME_LIST_URL = "https://vaxplugins.alokillgtv05.workers.dev/tv/game/list.txt";
-var GAME_IMG = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxgame_1.jpg?v=8";
+var GAME_IMG = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxgame_1.jpg?v=9";
 var GAME_CACHE = [];
 var GAME_MAP = {};
 var GAME_CATEGORIES = ["Game Tiếng Việt", "Mô Phỏng", "Hành Động", "Giải Trí", "Bài Bạc", "Chơi Cờ", "Bắn Súng", "Chiến Thuật", "Giải Đố", "Trí Tuệ", "Lái Xe", "Phiêu Lưu", "Thể Thao", "Chơi Online"];
@@ -41,7 +41,7 @@ function renameUrlToM3u(u) {
 // ============================================================
 // HELPER BẢO MẬT: Tự động ký token ngắn hạn (60s) cho URL HTML
 // ------------------------------------------------------------
-var VAX_SIGN_SECRET = "";
+var VAX_SIGN_SECRET = "VAX_TV_SEC_TOKEN_2026_MOBILE_ONLY";
 
 function computeVaxSign(ts, secret) {
     var str = secret + ":" + ts + ":" + secret.length;
@@ -76,12 +76,12 @@ function getManifest() {
     return JSON.stringify({
       "id": "vaxtv",
       "name": "VAX TỔNG HỢP [MOVIE]",
-      "version": "2.6.0",
+      "version": "2.6.1",
       "author": "Alokillgtv",
       "info": "[UPDATE: 2.5] Hoàn thiện UI Control mới, fix nhiều lỗi. Update Vax Game xịn xò hơn. Fix các lỗi giao diện.",
       "BASEURL": BASEURL,
       "headers":{
-          "X-VAX-YB": ""
+          "X-VAX-YB": "vax_yb_token_2030_1990"
       },
       "iconUrl": "https://vaxplugin.alokillgtv02.workers.dev/img/icon2/vaxtv.png",
       "isEnabled": true,
@@ -113,77 +113,92 @@ function getManifest() {
   }
 }
 function getcate(){
-  var list = [{
+  var list = [
+  {
     "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=movie&plugin=kkphim&play=proxy"),
-    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxmovie_1.jpg?v=8",
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxmovie_1.jpg?v=9",
     "des": "VAXMOVIE là player mở rộng chuyên dụng để stream các nguồn phim khác nhau, một cách để bạn duyệt, tìm và xem phim một cách nhanh chóng.",
     "count": "MOVIE",
-    "title": "VAX MOVIE"
+    "title": "PHIM"
   },
   {
     "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=anime&plugin=yanhh3d"),
-    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxanime_1.jpg?v=8",
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxanime_1.jpg?v=9",
     "des": "",
     "count": "ANIME",
-    "title": "VAX ANIME"
+    "title": "HOẠT HÌNH"
   },
   {
     "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=short&plugin=netshort"),
-    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxshort_1.jpg?v=8",
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxshort_1.jpg?v=9",
     "des": "",
     "count": "SHORT",
-    "title": "VAX SHORT"
-  },
-  {
-    "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/index.html?base=true"),
-    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxtv_1.jpg?v=8",
-    "des": "",
-    "count": "TV",
-    "title": "VAX TV"
-  },
-    {
-    "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=live&plugin=vaxlive"),
-    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxsport_1.jpg?v=8",
-    "des": "",
-    "count": "LIVE",
-    "title": "VAX LIVE SPORT"
+    "title": "PHIM NGẮN"
   },
   {
     "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=movie&plugin=youtube"),
-    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxyoutube_1.jpg?v=8",
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxyoutube_1.jpg?v=9",
     "des": "",
     "count": "VIDEO",
-    "title": "VAX YOUTUBE"
+    "title": "YOUTUBE"
+  },
+  {
+    "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=xxx&plugin=vsphim"),
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxxxx_1.jpg?v=9",
+    "des": "",
+    "count": "18+",
+    "title": "PHIM 18+"
+  },
+  {
+    "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/index.html?base=true"),
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxtv_1.jpg?v=9",
+    "des": "",
+    "count": "TV",
+    "title": "TRUYỀN HÌNH"
+  },
+  {
+    "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=live&plugin=vaxlive"),
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxsport_1.jpg?v=9",
+    "des": "",
+    "count": "LIVE",
+    "title": "THỂ THAO"
   },
   {
     "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/manga/index.html?type=manga&plugin=nettruyen"),
-    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxmanga_1.jpg?v=8",
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxmanga_1.jpg?v=9",
     "des": "",
     "count": "MANGA",
-    "title": "VAX MANGA"
+    "title": "TRUYỆN TRANH"
   },
   {
     "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/novel/index.html?type=novel&plugin=truyenlocal"),
-    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxreader_1.jpg?v=8",
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxreader_1.jpg?v=9",
     "des": "",
     "count": "BOOK",
-    "title": "VAX READER"
+    "title": "TRUYỆN CHỮ"
   },
   {
     "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/news/index.html?type=news&plugin=dantri"),
-    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxnew_1.jpg?v=8",
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxnew_1.jpg?v=9",
     "des": "",
     "count": "NEWS",
-    "title": "VAX NEWS"
+    "title": "TIN TỨC"
   },
-    {
-     "id": "https://vaxplugins.alokillgtv05.workers.dev/tv/game/list.txt?vaxgame=root",
-     "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxgame_1.jpg?v=8",
-     "des": "Thư mục game theo thể loại",
-     "count": "GAMES",
-     "title": "VAX GAMES",
-     "isFolder": true
-   }
+  {
+    "id": makeSecureUrl("https://vaxplugin.alokillgtv02.workers.dev/tv/novel/index.html?type=novel&plugin=lmvn"),
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxnovel_1.jpg?v=9",
+    "des": "",
+    "count": "18+",
+    "title": "TRUYỆN 18+"
+  },
+  {
+    "id": "https://vaxplugins.alokillgtv05.workers.dev/tv/game/list.txt?vaxgame=root",
+    "img": "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxgame_1.jpg?v=9",
+    "des": "Thư mục game theo thể loại",
+    "count": "GAMES",
+    "title": "TRÒ CHƠI",
+    "isFolder": true
+  }
 ];
   return JSON.stringify(list);
 }
@@ -413,43 +428,43 @@ function parseListResponse(html, url) {
           }
           if(typeplugin == "link"){
             var link = url
-            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxmovie_1.jpg?v=8";
+            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxmovie_1.jpg?v=9";
             var title = "VAX LINK"
           }
           if(typeplugin == "movie"){
             var link = "https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=movie&plugin=" + plugin + embed
-            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxmovie_1.jpg?v=8";
-            var title = "VAX MOVIE"
+            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxmovie_1.jpg?v=9";
+            var title = "PHIM"
           }
           if(typeplugin == "anime"){
             var link = "https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=anime&plugin=" + plugin + embed
-            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxanime_1.jpg?v=8";
-            var title = "VAX ANIME"
+            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxanime_1.jpg?v=9";
+            var title = "HOẠT HÌNH"
           }
           if(typeplugin == "short"){
             var link = "https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=short&plugin=" + plugin + embed
-            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxshort_1.jpg?v=8";
-            var title = "VAX SHORT"
+            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxshort_1.jpg?v=9";
+            var title = "PHIM NGẮN"
           }
           if(typeplugin == "xxx"){
             var link = "https://vaxplugin.alokillgtv02.workers.dev/tv/movie.html?type=xxx&plugin=" + plugin + embed
-            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxxxx_1.jpg?v=8";
-            var title = "VAX XXX"
+            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxxxx_1.jpg?v=9";
+            var title = "PHIM 18+"
           }
           if(typeplugin == "news"){
             var link = "https://vaxplugin.alokillgtv02.workers.dev/tv/news/index.html?type=news&plugin=" + plugin
-            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxnew_1.jpg?v=8";
-            var title = "VAX NEWS"
+            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxnew_1.jpg?v=9";
+            var title = "TIN TỨC"
           }
           if(typeplugin == "manga"){
             var link = "https://vaxplugin.alokillgtv02.workers.dev/tv/manga/index.html?type=manga&plugin=" + plugin
-            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxmanga_1.jpg?v=8";
-            var title = "VAX MANGA"
+            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxmanga_1.jpg?v=9";
+            var title = "TRUYỆN TRANH"
           }
           if(typeplugin == "novel"){
             var link = "https://vaxplugin.alokillgtv02.workers.dev/tv/novel/index.html?type=novel&plugin=" + plugin
-            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxnovel_1.jpg?v=8";
-            var title = "VAX NOVEL"
+            var img = "https://vaxplugins.alokillgtv05.workers.dev/tv/img/vaxnovel_1.jpg?v=9";
+            var title = "TRUYỆN 18+"
           }
               link = makeSecureUrl(link);
               items.push({
@@ -2793,7 +2808,7 @@ function parseDetailResponse(html, url) {
           orientation: xoay,
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "X-VAX-YB": "",
+            "X-VAX-YB": "vax_yb_token_2030_1990",
             "Sniffer": false,
             "Referer": BASEURL,
             "Origin": BASEURL,

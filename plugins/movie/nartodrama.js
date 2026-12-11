@@ -173,6 +173,9 @@ function getUrlSearch(keyword, filtersJson) {
         }
 
         var finalUrl = resultUrl.replace(/([^:]\/)\/+/g, "$1");
+        // Worker /search chỉ trả SSR (có card) khi Accept: text/html; nếu app gửi
+        // application/json sẽ nhận SPA shell rỗng → không tìm thấy phim. Ép qua pipe header.
+        finalUrl += "|Accept=text/html";
         console.log("getUrlSearch[url]: \n" + finalUrl);
         return finalUrl;
 
@@ -180,6 +183,7 @@ function getUrlSearch(keyword, filtersJson) {
         console.log("getUrlSearch[err]:\n " + e);
         var fallback = BASEURL + "/search?lang=vi-VN&q=" + encodeURIComponent(keyword || "");
         var finalFallback = fallback.replace(/([^:]\/)\/+/g, "$1");
+        finalFallback += "|Accept=text/html";
         console.log("getUrlSearch[url]: \n" + finalFallback);
         return finalFallback;
     }
@@ -656,23 +660,19 @@ function parseDetailResponse(html, url) {
             }
   
             var lowerStream = rawStream.toLowerCase();
-            var mimeType = "application/x-mpegURL";
+            var isM3u8 = lowerStream.indexOf(".m3u8") > -1;
+            // dramabox-stream trả MP4 thật dù URL token KHÔNG có đuôi .mp4.
+            var isMp4 = lowerStream.indexOf(".mp4") > -1 || lowerStream.indexOf("dramabox-stream") > -1;
+            var mimeType;
             var finalStreamUrl = rawStream;
-            // https://dramabox-stream.narto-drama.com
-            if (lowerStream.includes(".mp4") || finalStreamUrl.indexOf("dramabox-stream.narto-drama.com") > -1) {
+            if (isMp4 && !isM3u8) {
+                // MP4: KHÔNG gắn "#.m3u8" (nếu không app tưởng HLS → parse manifest lỗi).
                 mimeType = "video/mp4";
-                if (!finalStreamUrl.endsWith("#.m3u8")) {
-                    finalStreamUrl += "#.m3u8";
-                }
-            } 
-            else if (lowerStream.includes(".m3u8")) {
+            } else if (isM3u8) {
                 mimeType = "application/x-mpegURL";
-            } 
-            else {
+            } else {
                 mimeType = "application/x-mpegURL";
-                if (!finalStreamUrl.endsWith("#.m3u8")) {
-                    finalStreamUrl += "#index.m3u8";
-                }
+                if (finalStreamUrl.indexOf("#index.m3u8") < 0) finalStreamUrl += "#index.m3u8";
             }
   
             var listsub = [];
@@ -694,13 +694,13 @@ function parseDetailResponse(html, url) {
             console.log("parseDetailResponse[url]: \n" + finalStreamUrl);
   //               "Custom-Js": `SnifferBridge.play("${finalStreamUrl}#.m3u8");SnifferBridge.log("Sniffer: ${finalStreamUrl}")`
             return JSON.stringify({
-                "url": finalStreamUrl + "#.m3u8",
+                "url": finalStreamUrl,
                 "isEmbed": false,
                 "mimeType": mimeType,
                 "headers": {
                     "Referer": typeof BASEURL !== 'undefined' ? BASEURL : "https://edge.narto-drama.com/",
                     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                "Custom-Js": `SnifferBridge.play("${finalStreamUrl}#.m3u8");SnifferBridge.log("Sniffer: ${finalStreamUrl}")`
+                "Custom-Js": `SnifferBridge.play("${finalStreamUrl}");SnifferBridge.log("Sniffer: ${finalStreamUrl}")`
                 },
                 "subtitles": listsub
             });

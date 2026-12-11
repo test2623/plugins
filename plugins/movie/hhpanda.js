@@ -9,8 +9,8 @@ function getManifest() {
       "id": "hhpanda",
       "name": "HHPanda [ANIME]",
       "description": "Anime siêu hay.",
-      "version": "2.4",
-      "info": "",
+      "version": "2.5",
+      "info": "Thêm server 4K V1/V2 + 1080 V1/V2 (ids theo chất lượng).",
       "baseUrl": BASEURL,
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/hhpanda.png",
       "isEnabled": true,
@@ -432,10 +432,21 @@ function parseMovieDetail(html, url) {
                     var id = this.attr("href");
                     var name = this.attr("title");
                     var slug = this.attr("data-ep");
+                    // ⭐ Mỗi tập có 4 quality (giống yanhh3d): mỗi type là 1 server con.
+                    // Trên trang watch, #halim-ajax-list-server chia embed theo data-type:
+                    //   tiktik=1080P V1, pro=1080P V2, vip4k=4K V1, vip4kv2=4K V2
+                    // player.php?...&type=<type> trả embed id riêng cho từng chất lượng.
+                    var ids = [
+                        { name: "4K V1",   url: id + "?type=vip4k" },
+                        { name: "4K V2",   url: id + "?type=vip4kv2" },
+                        { name: "1080 V2", url: id + "?type=pro" },
+                        { name: "1080 V1", url: id + "?type=tiktik" }
+                    ];
                     items.push({
-                        id: id,
+                        id: ids[0].url,
                         name: name,
-                        slug: slug
+                        slug: slug,
+                        ids: ids
                     });
                 });
             });
@@ -608,6 +619,12 @@ function parseDetailResponse(html, pageUrl, datasend) {
         }
         var currentid = $doc.find("#main-contents").attr("data-id") || $doc.find("[data-id]").attr("data-id");
         var typecurrent = $doc.find("#halim-ajax-list-server").find("span:first").attr("data-type") || "pro";
+        // ⭐ Quality người dùng chọn nằm trong ?type= của pageUrl (do parseMovieDetail gắn vào ids)
+        var userType = "";
+        var utm = /[?&]type=(vip4k|vip4kv2|pro|tiktik)\b/i.exec(pageUrl || "");
+        if (utm && utm[1]) userType = utm[1].toLowerCase();
+        if (userType) typecurrent = userType;
+        log("parseDetailResponse[type]: user=" + (userType || "(default)") + " -> " + typecurrent);
         var framelink = `https://hhpanda.st/player/player.php?action=dox_ajax_player&post_id=${currentid}&chapter_st=${currenttap}&type=${typecurrent}&sv=${currentserver}`;
         var $dataSv = {};
         $dataSv.movieid = currentid;
@@ -650,7 +667,12 @@ function parseDetailResponse(html, pageUrl, datasend) {
         // === GIAI MA STREAMFREE DIRECT LINK CHO EXOPLAYER (PORT TU CS3) ===
         try {
             if (typeof httpRequest === "function") {
-                var candidateTypes = [typecurrent, "pro", "tiktik", "vip4k", "vip4kv2"];
+                // ⭐ Ưu tiên quality user chọn (từ ?type=), rồi fallback các type còn lại.
+                var syncTypes = ["vip4k", "vip4kv2", "pro", "tiktik"];
+                var candidateTypes = [typecurrent];
+                for (var ci = 0; ci < syncTypes.length; ci++) {
+                    if (candidateTypes.indexOf(syncTypes[ci]) === -1) candidateTypes.push(syncTypes[ci]);
+                }
                 for (var ti = 0; ti < candidateTypes.length; ti++) {
                     var curType = candidateTypes[ti];
                     var testPlayerUrl = "https://hhpanda.st/player/player.php?action=dox_ajax_player&post_id=" + currentid + "&chapter_st=" + currenttap + "&type=" + curType + "&sv=" + currentserver;
@@ -1654,3 +1676,4 @@ function _$(param) {
         return new MiniJQ([], []);
     }
 }
+

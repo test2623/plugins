@@ -75,7 +75,7 @@ function getManifest() {
     var manifest = {
         "id": "123av",
         "name": "123AV [XXX]",
-        "version": "4.0.7",
+        "version": "4.0.8",
         "baseUrl": "https://123av.com",
         "fallbackUrls": [
             "https://123av.net",
@@ -300,41 +300,108 @@ function getStreamReferer(streamUrl, fallback) {
     }
 }
 
+// Fetch 1 URL -> text, tuong thich ca 2 kieu httpRequest (object {body} hoac string).
+function _avFetch(url, headers) {
+    try {
+        var r = httpRequest(url, { method: "GET", headers: headers || {} });
+        if (typeof r === "string") return r;
+        if (r && typeof r === "object") return (r.body != null) ? String(r.body) : "";
+    } catch (e) {}
+    return "";
+}
+
+function _avBuildStreamJson(streamUrl, data) {
+    var referer = data && data.headers && (data.headers.Referer || data.headers.referer);
+    if (!referer) {
+        try {
+            var host = new URL(streamUrl).hostname;
+            referer = /cleartruevision\.site$|truequietforce\.site$/i.test(host)
+                ? "https://sadie-shop.site/" : getStreamReferer(streamUrl, "https://sadie-shop.site/");
+        } catch (e) { referer = "https://sadie-shop.site/"; }
+    }
+    var headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "*/*",
+        "Referer": referer,
+        "Origin": referer.replace(/\/$/, "")
+    };
+    if (data && data.headers) { for (var k in data.headers) headers[k] = data.headers[k]; }
+    return JSON.stringify({
+        url: streamUrl,
+        isEmbed: false,
+        mimeType: /\.mp4(?:[?#]|$)/i.test(streamUrl) ? "video/mp4" : "application/x-mpegURL",
+        headers: headers,
+        subtitles: data && data.subtitles ? data.subtitles : []
+    });
+}
+
+// Tra ve player iframe (/e/...) de WebView sniffer (Custom-Js) bat m3u8.
+// isEmbed:true de gomhet kich hoat maybeSniff (gomhet chi sniff khi isEmbed=true).
+function _avEmbedJson(playerUrl) {
+    return JSON.stringify({
+        url: playerUrl,
+        isEmbed: true,
+        headers: {
+            "Referer": "https://123av.com/",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
+            "Custom-Js": get123AvSnifferJs()
+        },
+        subtitles: []
+    });
+}
+
 function getStreamLink(episodeId, datasend) {
     var data = null;
     try { data = datasend ? JSON.parse(datasend) : null; } catch (e) {}
     var stream = (data && data.url) || episodeId || "";
     if (stream.indexOf("|") >= 0) stream = cleanUrl(stream);
-    if (!/^https?:\/\//i.test(stream)) return JSON.stringify({ url: "", isEmbed: false });
+    stream = String(stream).trim();
 
-    var referer = data && data.headers && (data.headers.Referer || data.headers.referer);
-    if (!referer) {
-        try {
-            var host = new URL(stream).hostname;
-            referer = /cleartruevision\.site$|truequietforce\.site$/i.test(host)
-                ? "https://sadie-shop.site/"
-                : getStreamReferer(stream, "https://sadie-shop.site/");
-        } catch (e) {
-            referer = "https://sadie-shop.site/";
+    // 1) Link media truc tiep -> tra luon.
+    if (/^https?:\/\//i.test(stream) && /\.(m3u8|mp4|mkv|webm|mpd|m4v|mov|ts)(\?|#|$)/i.test(stream)) {
+        return _avBuildStreamJson(stream, data);
+    }
+
+    // 2) Xac dinh URL trang can resolve (slug detail, /e/ player, trang detail).
+    var target = stream;
+    if (target && !/^https?:\/\//i.test(target)) {
+        if (target.indexOf("/") === 0) target = "https://123av.com" + target;
+        else target = getUrlDetail(target);
+    }
+
+    // 2a) /e/ player -> tra embed + Custom-Js (sniffer).
+    if (/^https?:\/\//i.test(target) && /\/e\//i.test(target)) {
+        logInfo("getStreamLink: /e/ player -> embed sniffer: " + target);
+        return _avEmbedJson(target);
+    }
+
+    // 3) Trang detail -> fetch (kem Referer) roi boc iframe/ x-data.
+    if (/^https?:\/\//i.test(target)) {
+        var page = _avFetch(target, {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7",
+            "Referer": "https://123av.com/"
+        });
+        logInfo("getStreamLink: fetch detail " + target + " len=" + (page ? page.length : 0));
+        if (page && page.length > 200) {
+            var xd = null;
+            try { xd = extractPlayerDataFromXData(page); } catch (e) {}
+            var iframe = (xd && xd.iframeUrl) ||
+                ((page.match(/<iframe[^>]+src=["']([^"']+)["']/i) || [])[1]) || "";
+            if (iframe) {
+                if (!/^https?:\/\//i.test(iframe)) iframe = "https://123av.com" + (iframe.charAt(0) === "/" ? "" : "/") + iframe;
+                logInfo("getStreamLink: iframe -> " + iframe);
+                return _avEmbedJson(iframe);
+            }
+            var m3 = page.match(/https?:\/\/[^\s"']+\.m3u8[^\s"']*/i);
+            if (m3) { logInfo("getStreamLink: m3u8 trong trang " + m3[0]); return _avBuildStreamJson(m3[0], data); }
         }
     }
-    var origin = referer.replace(/\/$/, "");
-    var headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36",
-        "Accept": "*/*",
-        "Referer": referer,
-        "Origin": origin
-    };
-    if (data && data.headers) {
-        for (var k in data.headers) headers[k] = data.headers[k];
-    }
-    return JSON.stringify({
-        url: stream,
-        isEmbed: false,
-        mimeType: "application/x-mpegURL",
-        headers: headers,
-        subtitles: data && data.subtitles ? data.subtitles : []
-    });
+
+    // 4) Khong resolve duoc -> tra "" de app tu goi parseDetailResponse thay vi JSON rong.
+    logWarn("getStreamLink: khong resolve duoc (episodeId khong phai URL media/detail?)");
+    return "";
 }
 
 function decodePlayerJson(escapedStr) {

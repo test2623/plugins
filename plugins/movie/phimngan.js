@@ -415,13 +415,32 @@ function parseDetailResponse(html, url) {
             }
             console.log("stream:\n" + stream);
         } else {
-            // https://api.phimngan.net/api/v1/video/playlist?id=tg-1954&audio=thuyet_minh
-            stream = "https://api.phimngan.net/api/v1/video/playlist?id=" + idvd + "&audio=" + type;
+            // Có 3 kiểu nguồn ở PhimNgan:
+            //  - discord_warehouse / discord_virtual_playlist (id "kx-..."): /api/v1/discord/playlist?id=
+            //  - external_merged_part: /api/v1/external/playlist?id=
+            //  - provider thường (tg-/hen-...): /api/v1/video/playlist?id=&audio=
+            // Trước đây luôn dùng video/playlist nên các tập "kx-" bị 502 (không xem được).
+            var mode = "";
+            try {
+                var from = 0;
+                for (var guard = 0; guard < 6; guard++) {
+                    var at = html.indexOf(idvd, from);
+                    if (at < 0) break;
+                    var seg = html.substring(at, at + 2500);
+                    var pm = seg.match(/playback_mode\D{1,6}([a-z_]+)/);
+                    if (pm && pm[1] && pm[1] !== "undefined") { mode = pm[1]; break; }
+                    from = at + idvd.length;
+                }
+            } catch (eMode) {}
+
+            if (mode.indexOf("discord") > -1 || idvd.indexOf("kx-") === 0) {
+                stream = "https://api.phimngan.net/api/v1/discord/playlist?id=" + encodeURIComponent(idvd);
+            } else if (mode.indexOf("external") > -1) {
+                stream = "https://api.phimngan.net/api/v1/external/playlist?id=" + encodeURIComponent(idvd);
+            } else {
+                stream = "https://api.phimngan.net/api/v1/video/playlist?id=" + idvd + "&audio=" + type;
+            }
             mimetype = "application/x-mpegURL"
-
-            // Không httpRequest trực tiếp: API chỉ cho CORS origin phimngan.
-            // Trả URL cho app bỏ qua CORS bằng vax.local/proxy.
-
         }
         console.log("stream:\n" + stream)
         return JSON.stringify({

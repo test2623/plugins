@@ -14,7 +14,7 @@ function getManifest() {
       "info": "Nguồn 4K nước ngoài.",
       "baseUrl": BASEURL,
       "headers":{
-          "X-VAX-YB": ""
+          "X-VAX-YB": "deo_co_gi_de_coi"
       },
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/4kav.png",
       "isEnabled": true,
@@ -563,7 +563,7 @@ function parseMovieDetail(html, url) {
       var res = httpRequest(worker, {
           method: "GET",
           headers: {
-              "X-VAX-YB": ""
+              "X-VAX-YB": "deo_co_gi_de_coi"
           }
       });
       console.log("dataTMDB:\n" + res.body);
@@ -578,7 +578,7 @@ function parseMovieDetail(html, url) {
        var res = httpRequest(subApiUrl, {
           method: "GET",
           headers: {
-              "X-VAX-YB": ""
+              "X-VAX-YB": "deo_co_gi_de_coi"
           }
         });
         var html = res.body;

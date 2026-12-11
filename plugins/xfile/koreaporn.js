@@ -6,7 +6,7 @@ function getManifest() {
         "id": "koreaporn",          
         "name": "Sex Hàn [XXX]",
         "description": "Nguồn XXX Hay",
-        "version": "2.2",      
+        "version": "2.3",      
         "info": "",
         "baseUrl": "https://koreanpornmovie.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/koreaporn.png", 
@@ -257,13 +257,9 @@ function parseMovieDetail(html, $url) {
         rmatch = html.match(/meta\s+property=["']og:description["']\s+content=["']([^"]+)["']/i);
         if (rmatch && rmatch[1]) { ldes = rmatch[1]; }
 
-        var $stream = "";
         var epi = [];
-        var $linkURL = html.match(/responsive-player[\s\S]*?iframe\ssrc=["']([^"']+)["']/i);
-        if($linkURL && $linkURL[1]){
-            $stream = $url;
-            epi.push({ id: $stream, name: "Xem Ngay 1", slug: "full" });
-        }
+        // Trang chi tiet luon co 1 tap = chinh URL trang (parseDetailResponse se bóc mp4).
+        epi.push({ id: $url, name: "Full", slug: "full" });
         
         return JSON.stringify({
             id: $url,
@@ -293,20 +289,38 @@ function parseMovieDetail(html, $url) {
 
 function parseDetailResponse(html, url) {
     try {
-        console.log("parseDetailResponse: " + url)
-        var $stream = "";
-        var $linkURL = html.match(/responsive-player[\s\S]*?iframe\ssrc=["']([^"']+)["']/i);
-        if ($linkURL && $linkURL[1]) {
-            $stream = $linkURL[1];
-        }
-        console.log("stream: " + $stream);
+        console.log("parseDetailResponse: " + url);
+        var page = String(html || "");
+        var streamUrl = "";
+
+        // 1) Meta itemprop="contentUrl" -> MP4 truc tiep (khong ma hoa entity).
+        var m = page.match(/<meta[^>]+itemprop=["']contentUrl["'][^>]+content=["']([^"']+)["']/i);
+        // 2) Dang HTML-entity trong iframe srcdoc: &lt;source src=&quot;...mp4&quot;
+        if (!m) m = page.match(/&lt;source\s+src=&quot;([^&]+?)&quot;/i);
+        // 3) Dang thuong: <source src="...mp4"> hoac <video src>
+        if (!m) m = page.match(/<source\s+src=["']([^"']+)["']/i);
+        if (!m) m = page.match(/<video[^>]+src=["']([^"']+)["']/i);
+        // 4) Kieu cu: responsive-player iframe src
+        if (!m) m = page.match(/responsive-player[\s\S]*?iframe[\s\S]*?src=["']([^"']+)["']/i);
+
+        if (m && m[1]) streamUrl = m[1].replace(/&amp;/g, "&").replace(/&quot;/g, '"').trim();
+
+        var isMp4 = /\.mp4(?:[?#]|$)/i.test(streamUrl);
+        console.log("[koreaporn] stream: " + streamUrl);
+        if (!streamUrl) return JSON.stringify({ url: "", isEmbed: false, headers: {}, subtitles: [] });
         return JSON.stringify({
-            url: $stream,
-            isEmbed: true
+            url: streamUrl,
+            isEmbed: false,
+            mimeType: isMp4 ? "video/mp4" : "application/x-mpegURL",
+            headers: {
+                "Referer": BASEURL + "/",
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            },
+            subtitles: []
         });
     } catch (e) {
         log("parseDetailResponse[err]:\n " + e);
-        return JSON.stringify({ "url": "", "headers": {} });
+        return JSON.stringify({ "url": "", "isEmbed": false, "headers": {}, "subtitles": [] });
     }
 }
 

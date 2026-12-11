@@ -12,7 +12,7 @@ function getManifest() {
       "version": "2.6",
       "author": "Alokillgtv",
       "headers":{
-          "X-VAX-YB": ""
+          "X-VAX-YB": "deo_co_gi_de_coi"
       },
       "BASEURL": BASEURL,
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/supermv.png",
@@ -663,7 +663,7 @@ function parseDetailResponse(html, url) {
             url: subApiUrl,
             mimeType: "application/json",
             isEmbed: true,
-            headers: { "User-Agent": "Mozilla/5.0" ,"X-VAX-YB": ""
+            headers: { "User-Agent": "Mozilla/5.0" ,"X-VAX-YB": "deo_co_gi_de_coi"
                      },
             subtitles: []
         });
@@ -785,7 +785,7 @@ function parseEmbedResponse(html, url) {
             isEmbed: false,
             headers: {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                "X-VAX-YB": "",
+                "X-VAX-YB": "deo_co_gi_de_coi",
                 "Referer": "",
                 "Origin": ""
             },

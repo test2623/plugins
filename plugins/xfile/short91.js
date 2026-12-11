@@ -148,7 +148,7 @@ function parseMovieDetail(html, url) {
     var desc = n91Text(root.find("#viBody").text()), tt = hit.t || n91Translate([title])[0] || title, dd = hit.r || n91Translate([desc])[0] || desc;
     if (id && (tt !== hit.t || dd !== hit.r)) n91CacheSave([{vid: id, t: tt, r: dd}]);
     var poster = n91Poster(n91Image(root.find(".d-poster img").first())), eps = n91Episodes(root, id), list = [];
-    for (var i = 0; i < eps.length; i++) list.push({name: eps[i].name, slug: "episode-" + eps[i].id, id: N91_SITE + "/" + id + "/" + eps[i].id + "/", thumb: poster});
+    for (var i = 0; i < eps.length; i++) list.push({name: eps[i].name, slug: "episode-" + eps[i].id, id: N91_SITE + "/" + id + "/" + eps[i].id + "/"});
     return JSON.stringify({id: N91_SITE + "/" + id + "/", title: tt, posterUrl: poster, backdropUrl: poster, description: dd, servers: [{name: "Short 91", episodes: list}]});
 }
 function n91Playback(id, ep) {

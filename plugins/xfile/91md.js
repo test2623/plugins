@@ -543,8 +543,13 @@ function parseMovieDetail(apiResponseJson, url) {
     }
 }
 
-function parseDetailResponse(apiResponseJson, url) {
-    try {
+// episode.id dạng "<api detail>&stream=<m3u8 .html>" — bóc thẳng, KHÔNG để app fetch
+// URL API (91md.me) trước (bị chặn/treo → timeout 30s khi lấy link).
+function getStreamLink(episodeId, datasend) {
+    return parseDetailResponse("", episodeId);
+}
+
+function parseDetailResponse(apiResponseJson, url) {    try {
         var workingUrl = url;
 
         var idsMatch = url.match(/[?&]ids=([^&]+)/i);

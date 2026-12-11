@@ -75,11 +75,22 @@ function hhLog(msg) {
     try { console.log("[HentaiHaven] " + msg); } catch (e) {}
 }
 
+// Gắn pipe header để OkHttp/viaProxy gửi kèm User-Agent/Referer/Origin khi tải hộ
+// (Cloudflare của hentaihaven trả 403 nếu thiếu UA).
+function hhPipe(url) {
+    var u = String(url || "");
+    if (!u || u.indexOf("http") !== 0) return u;
+    return u + "|User-Agent=" + encodeURIComponent(UA) +
+        "&Accept=" + encodeURIComponent("application/json, text/html;q=0.9, */*;q=0.8") +
+        "&Referer=" + encodeURIComponent(BASEURL + "/") +
+        "&Origin=" + encodeURIComponent(BASEURL);
+}
+
 function getManifest() {
     return JSON.stringify({
         "id": "hentaihaven",
         "name": "HentaiHaven (XXX)",
-        "version": "1.3.2",
+        "version": "1.3.3",
         "description": "Danh mục, tìm kiếm và phát HLS từ hentaihaven.xxx",
         "author": "Alokillgtv",
         "baseUrl": BASEURL,
@@ -122,8 +133,7 @@ function getPrimaryCategories() {
     return JSON.stringify(out);
 }
 
-function hhPage(filtersJson) {
-    try {
+function hhPage(filtersJson) {    try {
         var f = JSON.parse(filtersJson || "{}");
         return parseInt(f.page, 10) || 1;
     } catch (e) {
@@ -140,9 +150,10 @@ function hhQueryInt(url, key) {
     }
 }
 
-function getUrlList(slug, filtersJson) {
+function hhRawUrlList(slug, filtersJson) {
     var s = String(slug || "").trim();
     var page = hhPage(filtersJson);
+    hhLog("getUrlList slug=" + s + " page=" + page);
     if (/^https?:\/\//i.test(s)) return s;
     if (s.indexOf("search:") === 0) {
         return BASEAPI + "?search=" + encodeURIComponent(s.substring(7).slice(0, 100)) + "&per_page=20&page=" + page;
@@ -167,12 +178,12 @@ function getUrlList(slug, filtersJson) {
     return BASEAPI + "?orderby=date&order=desc&per_page=20&page=" + page;
 }
 
-function getUrlSearch(keyword, filtersJson) {
+function hhRawUrlSearch(keyword, filtersJson) {
     var page = hhPage(filtersJson);
     return BASEAPI + "?search=" + encodeURIComponent(String(keyword || "").slice(0, 100)) + "&per_page=20&page=" + page;
 }
 
-function getUrlDetail(slug, datasend) {
+function hhRawUrlDetail(slug, datasend) {
     var s = String(slug || "").trim();
     if (/^https?:\/\//i.test(s)) return s;
     var d = String(datasend || "").trim();
@@ -228,6 +239,29 @@ function hhApiJson(html) {
     }
 }
 
+/* Tải hộ qua Cloudflare worker /p?d= (dùng khi domain bị ISP chặn hoặc trả trang challenge HTML). */
+function hhProxyFetch(targetUrl) {
+    try {
+        if (typeof httpRequest !== "function" || typeof BASE64 === "undefined") return "";
+        var payload = JSON.stringify({
+            url: targetUrl,
+            method: "GET",
+            via: "auto",
+            headers: {
+                "Accept": "application/json",
+                "User-Agent": UA,
+                "Referer": BASEURL + "/",
+                "Origin": BASEURL
+            }
+        });
+        var d = BASE64.encode(payload).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        var r = httpRequest("https://tester.alokillgtv03.workers.dev/p?d=" + d, { method: "GET" });
+        var body = (r && r.body) ? String(r.body) : "";
+        if (body && body.indexOf('"data"') > -1) return body;
+        return "";
+    } catch (e) { return ""; }
+}
+
 function hhApiRows(html) {
     var d = hhApiJson(html);
     if (Array.isArray(d)) return d;
@@ -244,6 +278,11 @@ function hhCover(row) {
 
 function parseListResponse(html, apiUrl) {
     var data = hhApiJson(html);
+    if (!data) {
+        hhLog("list body không phải JSON (bị chặn/challenge?) → thử worker proxy");
+        var via = hhProxyFetch(apiUrl);
+        if (via) { html = via; data = hhApiJson(html); }
+    }
     if (data && Array.isArray(data.items)) return JSON.stringify(data);
 
     var rows = hhApiRows(html);
@@ -366,13 +405,12 @@ function parseMovieDetail(html, apiUrl, datasend) {
         episodes.push({
             "id": pageUrl,
             "name": "Full",
-            "slug": "full",
-            "thumb": cover
+            "slug": "full"
         });
     }
     if (cover) {
         for (var i = 0; i < episodes.length; i++) {
-            if (!episodes[i].thumb) episodes[i].thumb = cover;
+            
         }
     }
     hhLog("detail id=" + id + " episodes=" + episodes.length);
@@ -652,3 +690,10 @@ function parseDetailResponse(html, fallbackUrl, datasend) {
         "subtitles": []
     });
 }
+
+// Marker: xác nhận plugin đã được engine QuickJS nạp (dùng để chẩn đoán "không có log").
+hhLog("plugin loaded v1.3.2 (base=" + BASEURL + ")");
+
+function getUrlList(slug, filtersJson) { return hhPipe(hhRawUrlList(slug, filtersJson)); }
+function getUrlSearch(keyword, filtersJson) { return hhPipe(hhRawUrlSearch(keyword, filtersJson)); }
+function getUrlDetail(slug, datasend) { return hhPipe(hhRawUrlDetail(slug, datasend)); }

@@ -12,7 +12,7 @@ function getManifest() {
       "author": "Alokillgtv",
       "info": "",
       "headers":{
-          "X-VAX-YB": ""
+          "X-VAX-YB": "deo_co_gi_de_coi"
       },
       "BASEURL": BASEURL,
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/fluxtv.png",
@@ -883,7 +883,7 @@ function parseDetailResponse(html, url) {
       isEmbed: true,
       headers: {
         "User-Agent": customHeaders["User-Agent"],
-        "X-VAX-YB": ""
+        "X-VAX-YB": "deo_co_gi_de_coi"
       },
       subtitles: []
     });
@@ -912,7 +912,7 @@ function parseEmbedResponse(html, url) {
         var mimeType = "application/x-mpegURL";
         var customHeaders = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-          "X-VAX-YB": "",
+          "X-VAX-YB": "deo_co_gi_de_coi",
             "Referer": "https://novahd.cc/",
             "Origin": "https://novahd.cc"
         };

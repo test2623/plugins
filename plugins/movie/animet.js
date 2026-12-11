@@ -549,23 +549,33 @@ function parseMovieDetail(html, apiUrl, datasend) {
 
     var servers = [];
     if (watchUrl) {
-      /* Nếu có vax.local, ưu tiên bọc watchUrl qua vax.local/fetch để tải trọn vẹn HTML trang xem phim */
-      var fetchWatchUrl = watchUrl;
+      var refHeaders = { "User-Agent": UA, "Referer": apiUrl.split("|")[0] };
+      var fetchWatchHtml = function (u) {
+        try {
+          var r = httpRequest(u, { method: "GET", headers: refHeaders });
+          return (r && r.body) ? String(r.body) : "";
+        } catch (e) { return ""; }
+      };
+      /* Gom Hết/native KHÔNG có server vax.local thật. Thử vax.local trước (cho native
+         vaxplayer có proxy), nếu rỗng/ngắn thì fetch THẲNG watchUrl. Trước đây thiếu bước
+         direct nên rơi về html trang chi tiết → chỉ thấy widget "tập mới" (5..9). */
+      var watchHtml = "";
       if (typeof window !== "undefined" && window.__VAX_LOCAL_OK !== false) {
-        fetchWatchUrl = "https://vax.local/fetch?url=" + encodeURIComponent(watchUrl);
+        watchHtml = fetchWatchHtml("https://vax.local/fetch?url=" + encodeURIComponent(watchUrl));
+        if (watchHtml && watchHtml.length <= 200) {
+          log("vax.local rỗng (" + watchHtml.length + "B) → fetch trực tiếp");
+          watchHtml = "";
+        }
       }
-      var watchRes = null;
-      try {
-        watchRes = httpRequest(fetchWatchUrl, {
-          method: "GET",
-          headers: { "User-Agent": UA, "Referer": apiUrl.split("|")[0] }
-        });
-      } catch(e) {}
-      var watchHtml = (watchRes && watchRes.body) ? String(watchRes.body) : "";
-      log("watch status=" + (watchRes && watchRes.status) + ", len=" + watchHtml.length);
+      if (!watchHtml) watchHtml = fetchWatchHtml(watchUrl);
+      log("watch len=" + watchHtml.length);
 
-      /* Fallback nếu httpRequest không fetch được trang watch: parse ngay trên html hiện tại */
-      var parseTargetHtml = (watchHtml && watchHtml.length > 200) ? watchHtml : html;
+      /* Fallback nếu httpRequest không fetch được trang watch: chỉ dùng html hiện tại khi
+         nó THẬT SỰ có khối danh sách tập (.list-episode). Trang chi tiết chỉ có widget
+         "tập mới" (5 tập gần nhất) nên không được dùng làm nguồn danh sách tập. */
+      var parseTargetHtml = (watchHtml && watchHtml.length > 200)
+        ? watchHtml
+        : (html && html.indexOf("list-episode") > -1 ? html : watchHtml);
       var $watch = _$(parseTargetHtml);
       var movieIdM = parseTargetHtml.match(/MovieId\s*=\s*['"](\d+)['"]/);
       var movieId = movieIdM ? movieIdM[1] : mainMovieId;
@@ -590,9 +600,18 @@ function parseMovieDetail(html, apiUrl, datasend) {
         episodeList.push({ name: epName, hash: epHash, link: epLink });
       });
 
-      /* Fallback 2: nếu episodeList vẫn rỗng, bóc từ các thẻ <a> tap- trên trang */
+      /* Fallback 2: nếu episodeList vẫn rỗng, bóc từ các thẻ <a> tap- trên trang.
+         Chỉ quét trong khối danh sách tập thật (.list-episode/<ul>) — KHÔNG quét cả trang,
+         vì trang chi tiết có widget "tập mới" (chỉ 5 tập gần nhất + link không tên). */
       if (!episodeList.length) {
-        var epMatches = parseTargetHtml.match(/<a[^>]*href=["']([^"']*\/tap-\d+-[^"']*\.html)["'][^>]*>([\s\S]*?)<\/a>/gi) || [];
+        var epScope = parseTargetHtml;
+        var ulIdx = parseTargetHtml.indexOf("list-episode");
+        if (ulIdx > -1) {
+          var ulStart = parseTargetHtml.lastIndexOf("<ul", ulIdx);
+          var ulEnd = parseTargetHtml.indexOf("</ul>", ulIdx);
+          if (ulStart > -1 && ulEnd > ulStart) epScope = parseTargetHtml.substring(ulStart, ulEnd);
+        }
+        var epMatches = epScope.match(/<a[^>]*href=["']([^"']*\/tap-\d+-[^"']*\.html)["'][^>]*>([\s\S]*?)<\/a>/gi) || [];
         epMatches.forEach(function(aStr) {
           var hm = aStr.match(/href=["']([^"']+)["']/i);
           var tm = aStr.match(/>([^<]+)<\/a>/i);
@@ -600,8 +619,8 @@ function parseMovieDetail(html, apiUrl, datasend) {
             var lk = hm[1];
             var hashM = lk.match(/tap-\d+-(\d+)\.html/i);
             var h = hashM ? hashM[1] : '';
-            var nm = tm ? tm[1].trim() : 'Tập';
-            if (h && !seenEp[h]) {
+            var nm = tm ? tm[1].replace(/<[^>]+>/g, '').trim() : '';
+            if (h && nm && !seenEp[h]) {
               seenEp[h] = true;
               episodeList.push({ name: nm, hash: h, link: lk });
             }
@@ -639,7 +658,10 @@ function parseMovieDetail(html, apiUrl, datasend) {
     return JSON.stringify({
       "id": canonicalUrl, "title": title, "posterUrl": poster, "backdropUrl": poster,
       "description": description, "quality": "HD", "episode_current": "", "servers": servers,
-      "extra": watchUrl
+      /* KHÔNG trả extra = watchUrl khi đã có servers: native vaxplayer thấy extra sẽ fetch
+         rồi gọi lại parseMovieDetail → lặp vô hạn (log START mỗi ~1s). Chỉ trả extra khi
+         servers rỗng để app thử bóc thêm. */
+      "extra": servers.length ? "" : watchUrl
     });
   } catch (e) {
     log("❌ parseMovieDetail ERR: " + e);

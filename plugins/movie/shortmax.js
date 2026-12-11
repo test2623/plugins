@@ -624,8 +624,7 @@ function parseMovieDetail(html, url) {
           isEmbed: false,
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
-            "Referer": "https://cdn-shortmaxv6.dramafren.org/",
-            "Origin": "https://cdn-shortmaxv6.dramafren.org"
+            "Referer": "https://cdn-shortmaxv6.dramafren.org/"
           },
           subtitles: []
         });
@@ -652,8 +651,7 @@ function parseMovieDetail(html, url) {
           isEmbed: false,
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
-            "Referer": "https://cdn-shortmaxv6.dramafren.org/",
-            "Origin": "https://cdn-shortmaxv6.dramafren.org"
+            "Referer": "https://cdn-shortmaxv6.dramafren.org/"
           },
           subtitles: []
         });
@@ -690,8 +688,7 @@ function parseMovieDetail(html, url) {
                   isEmbed: false,
                   headers: {
                       "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                      "Referer": BASEURL,
-                      "Origin": BASEURL
+                      "Referer": BASEURL
                   },
                   subtitles: subtitles
               });
@@ -812,8 +809,7 @@ function parseMovieDetail(html, url) {
             isEmbed: false,
             headers: {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                "Referer": baseReferer,
-                "Origin": baseReferer
+                "Referer": baseReferer
             },
             subtitles: subtitles
         });

@@ -8,17 +8,17 @@ function getManifest() {
     return JSON.stringify({
       "id": "phimlongtieng",
       "name": "Phim Lồng Tiếng [MOVIE]",
-      "version": "2.5",
+      "version": "3.3",
       "author": "Alokillgtv",
-      "info": "",
-      "baseUrl": "https://www.1phim23.com",
+      "info": "Stream abyss native (playhydrax/?v=) qua AbyssPlayer + fallback HLS relay.",
+      "baseUrl": "https://www.baprangtv.com",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/phimlongtieng.png",
       "isEnabled": true,
       "isAdult": false,
       "adblock": false,
       "type": "MOVIE",
       "subtitleCat": false,
-      "playerType": "exoplayer"
+      "playerType": "auto"
     });
   }
   catch(e){
@@ -66,6 +66,81 @@ if (typeof httpRequest === "function") {
 
 BASELINK = BASEURL;
 console.log("BASEURL " + BASEURL);
+
+// ===== PROXY (baprangtv chặn IP datacenter/device → đi qua worker 1testcode) =====
+// Native GET URL worker trả HTML trang đích (200). Parser decode URL thật để
+// build Referer đúng khi fetch watch/embed.
+var PLT_PROXY = "https://1testcode.alokillgtv.workers.dev/";
+var PLT_RESOLVER = "https://pltresolver.alokillgtv05.workers.dev";
+function pltProxyUrl(realUrl) {
+    if (!realUrl) return realUrl;
+    if (realUrl.indexOf(PLT_PROXY) === 0) return realUrl;
+    return PLT_PROXY + realUrl;
+}
+function pltRealUrl(url) {
+    var s = String(url || "");
+    var i = s.indexOf(PLT_PROXY);
+    if (i === 0) return s.substring(PLT_PROXY.length);
+    return s;
+}
+function pltFetchDoc(realUrl, ref, accept) {
+    var acc = accept || "text/html,application/xhtml+xml,*/*";
+    try {
+        if (typeof httpRequest === "function") {
+            // 1) qua proxy worker
+            var rp = httpRequest(pltProxyUrl(realUrl), { method: "GET", headers: {
+                "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+                "Accept": acc, "Referer": ref || (BASEURL + "/")
+            } });
+            if (rp && rp.isSuccessful && rp.body && String(rp.body).length > 200) return String(rp.body);
+            // 2) direct
+            var r = httpRequest(realUrl, { method: "GET", headers: {
+                "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+                "Accept": acc, "Referer": ref || (BASEURL + "/")
+            } });
+            if (r && r.isSuccessful && r.body && String(r.body).length > 200) return String(r.body);
+        }
+    } catch (e) { log("pltFetchDoc[err]: " + e); }
+    return "";
+}
+
+// Sniffer chạy trong WebView: mở trang WATCH thật (baprangtv), JS tự giải trailer()
+// -> document.write iframe vpm.php (nên check window.top===window.self của vpm ko kích hoạt)
+// -> player nạp m3u8. Sniffer hook fetch/XHR + quét video/performance, kể cả bên trong
+// iframe CÙNG origin (baprangtv.com) -> postMessage {__vaxCmd:'url'} lên native.
+function pltSnifferJs() {
+    return "(function(){"
+        + "if(window.__pltSniff)return;window.__pltSniff=1;"
+        + "var ORG=location.origin;"
+        + "function L(m){try{if(window.SnifferBridge&&typeof window.SnifferBridge.log==='function')window.SnifferBridge.log('[PLT] '+m);}catch(e){}try{console.log('[PLT] '+m);}catch(e){}}"
+        + "L('init href='+location.href);"
+        + "window.onerror=function(msg,src,ln){L('onerror '+msg+' @'+src+':'+ln);return false;};"
+        + "function isMedia(u){return !!u&&/(\\.m3u8|\\.mp4|\\.mpd|\\/master\\.m3u8|\\/playlist\\.m3u8|master\\.txt)(\\?|#|$)/i.test(u)&&!/(\\.html|\\.js|\\.css|\\.png|\\.jpe?g|\\.webp|\\.gif)(\\?|#|$)/i.test(u);}"
+        + "var seen={};"
+        + "function post(u){try{if(!isMedia(u))return;if(seen[u])return;seen[u]=1;L('GOT '+u);"
+        + "var hdrs={Referer:ORG+'/',Origin:ORG};"
+        + "if(window.SnifferBridge&&typeof window.SnifferBridge.play==='function'){try{window.SnifferBridge.play(u,JSON.stringify(hdrs));}catch(e){}}"
+        + "try{window.parent.postMessage({__vaxCmd:'url',url:u,headers:hdrs},'*');}catch(e){}"
+        + "}catch(e){}}"
+        + "function hookWin(w){try{if(!w||w.__pltHooked)return;w.__pltHooked=1;"
+        + "var of=w.fetch;if(of){w.fetch=function(){try{var a=arguments[0];var u=typeof a==='string'?a:(a&&a.url);if(u)post(u);}catch(e){}return of.apply(this,arguments);};}"
+        + "var X=w.XMLHttpRequest;if(X&&X.prototype){var oo=X.prototype.open;X.prototype.open=function(m,u){try{if(u)post(u);}catch(e){}return oo.apply(this,arguments);};}"
+        + "}catch(e){}}"
+        + "function scan(w){try{var ds=w.document;if(!ds)return;"
+        + "var vs=ds.querySelectorAll('video,source');for(var i=0;i<vs.length;i++){post(vs[i].src||vs[i].currentSrc);}"
+        + "try{if(w.jwplayer){var p=w.jwplayer();var it=p&&p.getPlaylistItem&&p.getPlaylistItem();if(it){if(it.file)post(it.file);if(it.sources)for(var k=0;k<it.sources.length;k++)post(it.sources[k].file);}}}catch(e){}"
+        + "try{var pe=w.performance&&w.performance.getEntriesByType?w.performance.getEntriesByType('resource'):[];for(var j=0;j<pe.length;j++)post(pe[j].name);}catch(e){}"
+        + "}catch(e){}}"
+        + "hookWin(window);scan(window);"
+        + "var n=0,iv=setInterval(function(){"
+        + "try{scan(window);"
+        + "var fr=document.querySelectorAll('iframe');"
+        + "if(n%4===0){var vc=document.querySelectorAll('video,source').length;L('tick rs='+document.readyState+' vids='+vc+' iframes='+fr.length+' len='+(document.body?document.body.innerHTML.length:0));}"
+        + "for(var i=0;i<fr.length;i++){try{var cw=fr[i].contentWindow;if(cw){hookWin(cw);scan(cw);}}catch(e){}}"
+        + "}catch(e){}"
+        + "if(++n>360)clearInterval(iv);},500);"
+        + "})();";
+}
 
   
   // Hàm khởi tạo thẻ chủ đề
@@ -162,7 +237,7 @@ console.log("BASEURL " + BASEURL);
       try {
           //log("getUrlList[url]: \n" + slug);
           if (slug && slug.indexOf("http") > -1) {
-              return slug;
+              return pltProxyUrl(slug);
           }
           var page = 1;
           var path = slug || "";
@@ -204,7 +279,8 @@ console.log("BASEURL " + BASEURL);
               resultUrl += page + "/";
           }
           var finalUrl = resultUrl.replace(/([^:]\/)\/+/g, "$1");
-          return finalUrl;
+          log("getUrlList real=" + finalUrl);
+          return pltProxyUrl(finalUrl);
       } catch (e) {
           log("getUrlList[err]:\n " + e);
           return BASEURL;
@@ -258,7 +334,7 @@ function getUrlSearch(keyword, filtersJson) {
         var finalUrl = resultUrl.replace(/([^:]\/)\/+/g, "$1") + "/";
         
         log("getUrlSearch[url]: \n" + finalUrl);
-        return finalUrl;
+        return pltProxyUrl(finalUrl);
 
     } catch (e) {
         log("getUrlSearch[err]:\n " + e);
@@ -280,24 +356,68 @@ function parseListResponse(html, $url) {
     try {
         var $doc = _$(html);
         var items = [];
-        $doc.find(".list-film li").each(function() {
-            var id = this.find("a").attr("href");
-            var title = this.find("a").attr("title");
-            //console.log("listMV " + title)
-            var poster = this.find("img").attr("src");
-            var background = poster;
-            var quality = this.find(".HD").text();
-            var episode_current = this.find(".status").text();
-            var match = this.find(".name").text();
-            var year = 2026
-            if (match) {
-                var ym = match.match(/(\d+)$/);
-                if (ym) year = ym[1];
-            }
-            var lang = episode_current.replace(/\d+\/\d+/, "");
+        log("parseListResponse url=" + $url + " htmlLen=" + String(html || "").length);
 
-            if (title && title.length > 1 && poster && poster.length > 5) {
-                items.push({
+        // Theme mới có 2 kiểu item: a.poster (grid/poster lớn) và a.rc-item (list compact).
+        // Gộp cả 2, dedupe theo href. Fallback theme cũ .list-film li.
+        var seen = {};
+        function pushItem(o) {
+            if (!o || !o.id) return;
+            if (!o.title || o.title.length <= 1) return;
+            if (!o.posterUrl || o.posterUrl.length <= 5) return;
+            if (seen[o.id]) return;
+            seen[o.id] = true;
+            items.push(o);
+        }
+
+        function collectItem($a) {
+            var id = $a.attr("href");
+            var title = $a.attr("data-title") || $a.find(".rc-ttl").text() || $a.attr("aria-label") || $a.find(".card-title").text() || "";
+            title = String(title).replace(/^Xem\s+/i, "").trim();
+            var poster = $a.find("img").attr("src");
+            if (!poster && $a.find("img").attr("data-src")) poster = $a.find("img").attr("data-src");
+            var year = $a.attr("data-year") || "";
+            var epCurrent = $a.attr("data-ep") || "";
+            var meta = $a.find(".rc-meta").text().replace(/\s+/g, " ").trim();
+            var lang = "";
+            var lm = ($a.find(".ep-tag em").text() || "").trim();
+            if (lm) lang = lm;
+            else if (meta) lang = meta.replace(/[\d\/]+/g, "").trim();
+            var epShow = epCurrent || $a.find(".ep-tag b").text() || meta;
+            pushItem({
+                "id": id || "",
+                "title": title,
+                "quality": "",
+                "episode_current": epShow || "",
+                "posterUrl": poster || "",
+                "backdropUrl": poster || "",
+                "year": year || "",
+                "lang": lang || ""
+            });
+        }
+
+        $doc.find("a.poster").each(function() { collectItem(this); });
+        var nPoster = items.length;
+        $doc.find("a.rc-item").each(function() { collectItem(this); });
+        log("parseListResponse items: poster=" + nPoster + " total=" + items.length);
+
+        if (items.length === 0) {
+            // Theme cũ: .list-film li
+            $doc.find(".list-film li").each(function() {
+                var id = this.find("a").attr("href");
+                var title = this.find("a").attr("title");
+                var poster = this.find("img").attr("src");
+                var background = poster;
+                var quality = this.find(".HD").text();
+                var episode_current = this.find(".status").text();
+                var match = this.find(".name").text();
+                var year = 2026
+                if (match) {
+                    var ym = match.match(/(\d+)$/);
+                    if (ym) year = ym[1];
+                }
+                var lang = episode_current.replace(/\d+\/\d+/, "");
+                pushItem({
                     "id": id || "",
                     "title": title || "",
                     "quality": quality || "",
@@ -307,11 +427,9 @@ function parseListResponse(html, $url) {
                     "year": year || "",
                     "lang": lang || ""
                 });
-            }
-            //console.log("List item ["+$url+"]: \n" + JSON.stringify(items))
+            });
+        }
 
-        })
-        //console.log("List item ["+$url+"]: \n" + JSON.stringify(items))
         var $return = JSON.stringify({
             "items": items,
             "pagination": {
@@ -319,7 +437,6 @@ function parseListResponse(html, $url) {
                 "totalPages": 9999
             }
         });
-        //console.log("Return List:\n" + $return)
         return $return
     } catch (e) {
         log("parseListResponse[err]:\n " + e);
@@ -386,38 +503,55 @@ function parseMovieDetail(html, url) {
         */
         var servers = [];
         var episodes = [];
-        var typeVD = $doc.find('.page-tap li:first a').attr("href");
+        // Theme mới: danh sách tập nằm trong .fd-eps > a.fd-ep (href=/phim/<slug>/tap-N hoặc /tap-full)
+        // Theme cũ: .page-tap li > a
+        var $epAnchors = $doc.find(".fd-eps a.fd-ep");
+        var useNewTheme = $epAnchors.length > 0;
+        if (!useNewTheme) $epAnchors = $doc.find(".page-tap li a");
 
-        $doc.find(".page-tap li").each(function(index, box) {
-            if (typeVD.indexOf("-full") > -1) {
-                var name = this.find("a").text();
-                var slug = "tap-full";
-            } else {
-                var name = "Tập " + this.find("a").text();
-                var slug = "tap-" + (index + 1);
-            }
-            var href = this.find("a").attr("href") || "";
+        $epAnchors.each(function(index) {
+            var href = this.attr("href") || "";
+            if (!href) return;
             var fullUrl = href.indexOf("http") === 0 ? href : (BASELINK + (href.indexOf("/") === 0 ? "" : "/") + href);
+            var isFull = fullUrl.indexOf("-full") > -1 || /\/tap-full/.test(fullUrl);
+            var txt = this.text().replace(/\s+/g, " ").trim();
+            var mNum = txt.match(/\d+/);
+            var epNum = mNum ? parseInt(mNum[0], 10) : (index + 1);
+            var name, slug;
+            if (isFull) {
+                name = "Full";
+                slug = "tap-full";
+            } else {
+                name = "Tập " + epNum;
+                slug = "tap-" + epNum;
+            }
             episodes.push({
                 name: name,
                 slug: slug,
-                id: fullUrl + "?server=1",
+                id: pltProxyUrl(fullUrl + "?server=1"),
                 ids: [{
                     name: "Server 1",
-                    url: fullUrl + "?server=1"
+                    url: pltProxyUrl(fullUrl + "?server=1")
                 }, {
                     name: "Server 2",
-                    url: fullUrl + "?server=2"
+                    url: pltProxyUrl(fullUrl + "?server=2")
                 }, {
                     name: "Server 3",
-                    url: fullUrl + "?server=3"
+                    url: pltProxyUrl(fullUrl + "?server=3")
                 }, {
                     name: "Server 4",
-                    url: fullUrl + "?server=4"
+                    url: pltProxyUrl(fullUrl + "?server=4")
                 }]
-            })
+            });
+        });
 
-        })
+        // Sắp xếp tập tăng dần theo số tập (giữ "Full" cuối)
+        episodes.sort(function(a, b) {
+            var na = a.slug === "tap-full" ? 99999 : (parseInt((a.slug.match(/\d+/) || [0])[0], 10) || 0);
+            var nb = b.slug === "tap-full" ? 99999 : (parseInt((b.slug.match(/\d+/) || [0])[0], 10) || 0);
+            return na - nb;
+        });
+
         servers.push({
             name: "Server",
             episodes: episodes
@@ -494,8 +628,49 @@ function parseMovieDetail(html, url) {
       if (next.indexOf(".m3u8") > -1) {
         stream = next; isEmbed = false; mimeType = "application/x-mpegURL";
       } else {
-        // Trang trung gian (vpm/play2) -> isEmbed=true, native sẽ fetch tiếp + gọi parseEmbedResponse.
-        stream = next; isEmbed = true; mimeType = "";
+        // vpm.php: server cắt <head> nếu fetch rời rạc (session-bound) và máy không reach
+        // baprangtv. Resolver worker làm trọn chuỗi (watch->vpm cùng session) và trả id abyss.
+        // Ưu tiên native AbyssPlayer (playhydrax.com/?v=<id>) -> phát /sora/ bằng IP máy,
+        // KHÔNG relay segment qua worker (tiết kiệm quota). Fallback: HLS relay worker.
+        var watchReal = pltRealUrl(url);
+        var abyssId = "";
+        try {
+          if (typeof httpRequest === "function") {
+            var rr = httpRequest(PLT_RESOLVER + "/resolve?u=" + encodeURIComponent(watchReal), {
+              method: "GET",
+              headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36" }
+            });
+            if (rr && rr.isSuccessful && rr.body) {
+              var rj = JSON.parse(String(rr.body));
+              var ab = (rj && rj.abyss) ? String(rj.abyss) : "";
+              var mv = ab.match(/[?&]v=([A-Za-z0-9_-]+)/);
+              if (mv && mv[1]) abyssId = mv[1];
+            }
+          }
+        } catch (e) { console.log("PLT resolve[err]: " + e); }
+        if (abyssId) {
+          var nativeAbyss = "https://playhydrax.com/?v=" + abyssId;
+          console.log("PLT vpm gate -> Abyss native " + nativeAbyss);
+          return JSON.stringify({
+            url: nativeAbyss,
+            isEmbed: false,
+            mimeType: "",
+            headers: { "Referer": "https://abysscdn.com/" },
+            subtitles: []
+          });
+        }
+        // Fallback: HLS relay worker (bóc prefix PNG segment)
+        var hlsRelay = PLT_RESOLVER + "/hls.m3u8?u=" + encodeURIComponent(watchReal);
+        console.log("PLT vpm gate -> HLS relay fallback " + hlsRelay);
+        return JSON.stringify({
+          url: hlsRelay,
+          isEmbed: false,
+          mimeType: "application/x-mpegURL",
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+          },
+          subtitles: []
+        });
       }
     }
 
@@ -711,10 +886,10 @@ function iframe64(url){
   function getUrlDetail(slug) {
       try {
           if (!slug) return "";
-          if (slug.indexOf('http') === 0) return slug;
+          if (slug.indexOf('http') === 0) return pltProxyUrl(slug);
           var detailUrl = BASEURL + "/" + slug;
           log("getUrlDetail[url]: \n" + detailUrl);
-          return detailUrl;
+          return pltProxyUrl(detailUrl);
       } catch (e) {
           log("getUrlDetail[err]:\n " + e);
           return "";
@@ -723,7 +898,7 @@ function iframe64(url){
   function getUrlCategories() { 
       try {
           log("getUrlCategories[url]: \n" + BASEURL);
-          return BASEURL; 
+          return pltProxyUrl(BASEURL); 
       } catch (e) {
           log("getUrlCategories[err]:\n " + e);
           return "";
@@ -837,3 +1012,4 @@ function iframe64(url){
   function log(msg) {console.log(msg);}
 }
 // ==== HIDEMENU ====
+

@@ -933,7 +933,7 @@ function dxOnlineSub(data, mediaKey) {
     var res = dxHttp(url, "SUBS-ONLINE", 20000, {
         "User-Agent": DEXTER_UA,
         "Accept": "application/json, text/plain, */*",
-        "X-VAX-YB": ""
+        "X-VAX-YB": "deo_co_gi_de_coi"
     });
     var list = dxSafeJson(dxBody(res));
     if (list && list.subtitles) list = list.subtitles;

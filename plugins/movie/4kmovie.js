@@ -11,7 +11,7 @@ function getManifest() {
       "version": "2.7",
       "author": "Alokillgtv",
       "headers":{
-          "X-VAX-YB": ""
+          "X-VAX-YB": "deo_co_gi_de_coi"
       },
       "BASEURL": BASEURL,
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/4kmovie.png",
@@ -904,7 +904,7 @@ function parseDetailResponse(html, url) {
     return JSON.stringify({
       url: subApiUrl,
       "headers":{
-          "X-VAX-YB": ""
+          "X-VAX-YB": "deo_co_gi_de_coi"
       },
       isEmbed: true
     });
@@ -933,7 +933,7 @@ function parseEmbedResponse(html, url) {
         var mimeType = "application/x-mpegURL";
         var customHeaders = {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "X-VAX-YB": "",
+            "X-VAX-YB": "deo_co_gi_de_coi",
             "Referer": "https://pengu.uk/",
             "Origin": "https://pengu.uk"
         };

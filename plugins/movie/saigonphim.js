@@ -4,10 +4,10 @@
 var BASEURL = "https://api.phim4k.space";
 var BASEAPI = "https://api.phim4k.space/rest-api";
 var BASELINK = BASEURL;
-var API_KEY = "";
+var API_KEY = "bbbb411dea44849";
 var CDN_BASE = "https://sv1.p4k.dpdns.org";
-var HMAC_SECRET = "";
-var DYN_SECRET = "";
+var HMAC_SECRET = "5e8d1b4f9c2a6e730b1f8d4a92c5e3d1";
+var DYN_SECRET = "8zP2mN7xR4vW9bQ1eC5yU0sI6tO3pA4f";
 var DYN_WORKER = "https://ltv.cryboiz.workers.dev/api/add";
 var PHIM4K_TITLE_MAP = {};
 
@@ -30,7 +30,7 @@ var PHIM4K_HEADERS = {
   "Accept": "application/json, text/plain, */*",
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
   "api-key": API_KEY,
-  "authorization": "",
+  "authorization": "Basic YWRtaW46MTIzNA==",
   "Origin": BASEURL,
   "Referer": BASEURL + "/"
 };
@@ -874,7 +874,7 @@ function parseListResponse(html, $url) {
                     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
                     "Accept":     "application/json, text/plain, */*",
                     "api-key":    API_KEY,
-                    "authorization": ""
+                    "authorization": "Basic YWRtaW46MTIzNA=="
                 }
             });
 

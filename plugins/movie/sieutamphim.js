@@ -383,7 +383,7 @@ function stpTryWorkerProxy(url) {
         };
         var r = httpRequest(STP_WORKER_PROXY, {
             method: "POST",
-            headers: { "Content-Type": "application/json", "X-VAX-YB": "" },
+            headers: { "Content-Type": "application/json", "X-VAX-YB": "deo_co_gi_de_coi" },
             body: JSON.stringify(payload)
         });
         if (r && r.isSuccessful && r.body) {

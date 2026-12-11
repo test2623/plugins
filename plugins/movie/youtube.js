@@ -46,8 +46,8 @@ BASELINK = BASEURL;
 function getHomeSections() {
 
       return JSON.stringify([
-        {"slug": "/?filter=live","title": "Live","type": "HORIZONTAL"},
         {"slug": "https://example.com/?cate=true","title": "Chủ Đề","type": "Grid"},
+        {"slug": "/?filter=live","title": "Live","type": "HORIZONTAL"},
           {"slug": "/?chart=trending&version=1","title": "Đang Thịnh Hành","type": "Grid"}
       ]);
   }

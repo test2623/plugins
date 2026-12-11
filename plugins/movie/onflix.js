@@ -6,11 +6,12 @@ function getManifest() {
 		"id": "onflix",
 		"name": "Onflix",
 		"description": "Trang xem phim siêu hay.",
-		"version": "2.2",
+		"version": "2.3",
 		"baseUrl": "https://onflix.lat",
     "info": "",
 		"iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/onflix.png",
 		"isEnabled": true,
+    "layoutType": "HORIZONTAL",
 		"type": "MOVIE",
     "author": "Alokillgtv",
 		"playerType": "auto"

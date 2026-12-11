@@ -11,7 +11,7 @@ function getManifest() {
     "version": "2.7",
     "author": "Alokillgtv",
       "headers":{
-          "X-VAX-YB": ""
+          "X-VAX-YB": "deo_co_gi_de_coi"
       },
     info: "",
     BASEURL: BASEURL,
@@ -450,7 +450,7 @@ function parseDetailResponse(html, url) {
       url: subApiUrl,
       mimeType: "application/json",
       isEmbed: true,
-      headers: { "User-Agent": "Mozilla/5.0" ,"X-VAX-YB": ""},
+      headers: { "User-Agent": "Mozilla/5.0" ,"X-VAX-YB": "deo_co_gi_de_coi"},
       datasend: JSON.stringify(html)
     });
 
@@ -617,7 +617,7 @@ function parseEmbedResponse(html, url, datasend) {
             headers: {
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
                 "Referer": "https://novahd.cc/",
-                "X-VAX-YB": "",
+                "X-VAX-YB": "deo_co_gi_de_coi",
                 "Origin": "https://novahd.cc"
             },
             skipTimes: [

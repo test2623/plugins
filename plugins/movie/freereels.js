@@ -1,6 +1,6 @@
-var FR_BASE = "https://free-reels.com";
+  var FR_BASE = "https://free-reels.com";
   var FR_API = "https://apiv2.free-reels.com/frv2-api";
-  var FR_SECRET = "";
+  var FR_SECRET = "8IAcbWyCsVhYv82S2eofRqK1DF3nNDAv";
   var FR_APP = "com.freereels.app";
   var FR_VERSION = "2.2.81";
   var FR_UA = "okhttp/4.12.0";
@@ -295,7 +295,7 @@ var FR_BASE = "https://free-reels.com";
               var ed = frEpisodeData(id, eps[i], i);
               var episodeData = JSON.stringify(ed);
               var epKey = id + "_" + (ed.episodeId || ("ep" + ed.index));
-              out.push({ id: epKey, slug: "ep-" + ed.index, name: "Tập " + ed.index, datasend: episodeData, thumb: frCover(s) });
+              out.push({ id: epKey, slug: "ep-" + ed.index, name: "Tập " + ed.index, datasend: episodeData});
           }
           return JSON.stringify({ id: id, title: frTitle(info), posterUrl: frCover(info), backdropUrl: frCover(info), description: frText(frFirst(info, ["description", "desc", "summary", "intro"])), servers: [{ name: "FreeReels", episodes: out }] });
       } catch (e) { frError("parseMovieDetail failed: " + (e && e.stack || e)); throw e; }

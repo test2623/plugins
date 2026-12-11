@@ -208,7 +208,7 @@ function getManifest() {
         "imageReferer": SITE + "/",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/lovecutes.png",
         "headers":{
-            "X-VAX-YB": ""
+            "X-VAX-YB": "deo_co_gi_de_coi"
         },
         "isEnabled": true,
         "isAdult": true,
@@ -398,7 +398,7 @@ function readerResult(readerUrl) {
         headers: {
             "User-Agent": UA,
             "Referer": BASEURL,
-            "X-VAX-YB": "",
+            "X-VAX-YB": "vax_yb_token_2030_1990",
             "Origin": BASEURL,
             "Block-Ads": false,
             "Block-Css": "",

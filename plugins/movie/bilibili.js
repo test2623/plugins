@@ -2755,8 +2755,9 @@ function buildHiddenRanges(hiddenList) {
 }
 
 function tvparse($data2, url, rawScript) {
-    // ⭐ Không ẩn tập nữa — hiện hết để user tự thử
-    var hideVIP = !globalThis.vip;   // ⭐ Ẩn nếu không VIP
+    // Hiện HẾT tập (không ẩn theo VIP) để người dùng luôn thấy danh sách; tập nào
+    // cần VIP sẽ báo khi bấm phát. Tránh trường hợp chưa xác định VIP → list rỗng.
+    var hideVIP = false;
     console.log('[TVParse] hide=' + hideVIP + ' (vip=' + globalThis.vip + ')');
 
     var id = url;

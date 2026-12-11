@@ -214,12 +214,12 @@ var TVLIVE_FPT_BLOCKS = [
 ];
 var FPT_API_HOST = "https://api.fptplay.net";
 var FPT_API_VER = "v7.1_w";
-var FPT_SIGN_SECRET = "";
+var FPT_SIGN_SECRET = "6ea6d2a4e2d3a4bd5e275401aa086d";
 var FPT_DEVICE = "web(version:19.3.0)";
 var FPT_REFERER = "https://fptplay.vn";
 var FPT_UA = "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 var TVLIVE_TOKEN_BASE = "https://tokenvip.alokillgtv04.workers.dev";
-var TVLIVE_TOKEN_KEY = "";
+var TVLIVE_TOKEN_KEY = "deo_co_gi_de_coi";
 
 var TVLIVE_FPT_TOKEN = "";
 var TVLIVE_FPT_CATALOG = null;      /* [{id,title,norm}] */

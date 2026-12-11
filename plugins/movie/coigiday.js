@@ -110,11 +110,28 @@ function getUrlCategories() { return ""; }
 function getUrlCountries() { return ""; }
 function getUrlYears() { return ""; }
 
+// Chuẩn hoá poster: URL tương đối (/uploads/..) → gắn domain; link YouTube thumbnail
+// có query ký (sqp/rs) dễ hết hạn → đổi về hqdefault.jpg ổn định.
+function fixPosterUrl(u) {
+    u = String(u || "").trim();
+    if (!u) return "";
+    if (u.indexOf("//") === 0) u = "https:" + u;
+    else if (u.charAt(0) === "/") u = BASEURL + u;
+    var m = u.match(/^https?:\/\/i\.ytimg\.com\/vi\/([^\/?#]+)\//i);
+    if (m) u = "https://i.ytimg.com/vi/" + m[1] + "/hqdefault.jpg";
+    return u;
+}
+
 function parseListResponse(htmlResponse, url) {
     try {
         var d1Data = JSON.parse(htmlResponse);
         if (d1Data && d1Data.items && Array.isArray(d1Data.items)) {
-            return htmlResponse;
+            d1Data.items.forEach(function(item) {
+                if (!item) return;
+                item.posterUrl = fixPosterUrl(item.posterUrl);
+                if (item.backdropUrl) item.backdropUrl = fixPosterUrl(item.backdropUrl);
+            });
+            return JSON.stringify(d1Data);
         }
     } catch(e) {}
     return JSON.stringify({ items: [], pagination: { currentPage: 1, totalPages: 1 } });
@@ -122,6 +139,20 @@ function parseListResponse(htmlResponse, url) {
 
 function parseSearchResponse(htmlResponse, url) {
     return parseListResponse(htmlResponse, url);
+}
+
+// Facebook reel/watch URL → dùng trang EMBED (plugins/video.php) vì trang reel KHÔNG chứa
+// hd_src/sd_src; trang embed mới có URL mp4 fbcdn trực tiếp.
+function getStreamLink(episodeId, datasend) {
+    try {
+        var s = String(episodeId || "").split("|")[0].trim();
+        if (!s) return "";
+        if (s.indexOf("/plugins/video.php") > -1) return s;
+        if (/facebook\.com|fb\.watch/i.test(s)) {
+            return "https://www.facebook.com/plugins/video.php?height=314&href=" + encodeURIComponent(s) + "&show_text=false&width=560&t=0";
+        }
+        return "";
+    } catch (e) { return ""; }
 }
 
 function parseMovieDetail(htmlResponse, url, datasend) {

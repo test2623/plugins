@@ -199,11 +199,18 @@ var HLS_KEY = (SITE && SITE.encrypt_hls_key) || "D7hGKHnWThaECaQ3ji4XyAF3MfYKJ53
 log("SETTINGS: " + (SITE ? "OK" : "FAIL(null)") + " | HLS_BASE=" + HLS_BASE + " | ENC_BASE=" + HLS_ENC_BASE + " | KEY=" + (HLS_KEY ? HLS_KEY.substring(0, 6) + "..." : "(none)"));
 
 var WORKER = "https://yini.alokillgtv06.workers.dev";
+/* false = KHÔNG dùng worker: trả play_url gốc, ExoPlayer tự tải m3u8 + key.key
+   và giải mã AES-128 ngay trong app (đã kiểm chứng: m3u8/key/segment của Yini
+   đều truy cập trực tiếp được, key URI tương đối "key.key", media3 hỗ trợ sẵn).
+   Đổi thành true nếu gặp host bị chặn DNS/geo cần worker proxy. */
+var USE_WORKER = false;
 var USE_SIGN = false;
 
 function signHls(playUrl) {
     try {
         if (!playUrl) return playUrl;
+        if (!USE_WORKER) return String(playUrl); // phát trực tiếp, không qua worker
+
         var base = String(HLS_BASE).replace(/\/+$/, "");
         var enc = String(HLS_ENC_BASE).replace(/\/+$/, "");
         var o = playUrl;

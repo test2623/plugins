@@ -371,6 +371,8 @@ function parseServerBlock(block) {
         else if (seg.indexOf("ad=") === 0) audio = audio || seg.substring(3).trim();
         else if (seg && !extra) extra = seg;
       }
+      // Giá trị audio có thể dính hậu tố ",m" (định dạng a=<url>,m) → cắt bỏ.
+      if (audio) audio = audio.replace(/,[^\/]*$/, "").trim();
       // chỉ nhận dòng có URL hợp lệ
       if (!url || url.indexOf("http") !== 0) continue;
       var epName = /^\d+$/.test(num) ? ("Tập " + num) : (num || ("Tập " + (i + 1)));
@@ -446,11 +448,12 @@ function findEntryByUrl(feedJson, slug) {
 }
 
 function episodeToObj(ep) {
-  // YouTube → id ytvideo:<vid> để parseDetailResponse resolve
+  // YouTube → id ytvideo:<vid> để parseDetailResponse resolve.
+  // Vẫn phải mang audio thuyết minh riêng nếu có: "ytvideo:<id>|audio:<audio>".
   var yid = ytVideoId(ep.url) || (ep.url.indexOf("youtube") > -1 ? "" : "");
   if (yid) {
     return {
-      id: "ytvideo:" + yid,
+      id: "ytvideo:" + yid + (ep.audio ? "|audio:" + ep.audio : ""),
       name: ep.name,
       slug: "yt-" + ep.num
     };
@@ -582,6 +585,17 @@ function parseDetailResponse(raw, url, datasend) {
   try {
     var target = String(url || "").split("|")[0];
 
+    // Audio thuyết minh riêng (episode id dạng "videoUrl|audio:<audioUrl>").
+    // datasend (từ pipe) hoặc phần đuôi của url đều có thể chứa "audio:...".
+    var audioUrl = "";
+    var _ds = String(datasend || "");
+    var _am = _ds.match(/(?:^|;|\|)audio:(\S+)/) || String(url || "").match(/\|audio:(\S+)/);
+    if (_am) {
+      audioUrl = _am[1];
+      // Bỏ đuôi ",m" v.v. nếu dính (định dạng block: a=<url>,m)
+      audioUrl = audioUrl.replace(/[,;].*$/, "").trim();
+    }
+
     // YouTube episode: url dạng oembed...videoId=<id> hoặc ytvideo:<id>
     var vid = "";
     var ytv = target.match(/^ytvideo:([A-Za-z0-9_-]{11})$/);
@@ -604,13 +618,14 @@ function parseDetailResponse(raw, url, datasend) {
         try {
           var st = api.resolve(vid);
           if (st && st.url) {
-            log("yt " + vid + " ok mime=" + (st.mimeType || "?"));
+            log("yt " + vid + " ok mime=" + (st.mimeType || "?") + " audio=" + (audioUrl ? "yes" : "no"));
             return JSON.stringify({
               url: st.url,
               mimeType: st.mimeType !== undefined ? st.mimeType : "video/mp4",
               isEmbed: st.isEmbed === true,
               sniffer: st.sniffer !== false,
               headers: st.headers || {},
+              audioUrl: audioUrl,
               subtitles: []
             });
           }
@@ -624,6 +639,7 @@ function parseDetailResponse(raw, url, datasend) {
         isEmbed: true,
         sniffer: true,
         headers: {},
+        audioUrl: audioUrl,
         subtitles: []
       });
     }
@@ -636,6 +652,7 @@ function parseDetailResponse(raw, url, datasend) {
         mimeType: /\.m3u8([?#]|$)/i.test(clean) ? "application/x-mpegURL" : "video/mp4",
         isEmbed: false,
         headers: { "Referer": BASEURL + "/", "User-Agent": "Mozilla/5.0" },
+        audioUrl: audioUrl,
         subtitles: []
       });
     }
@@ -648,6 +665,7 @@ function parseDetailResponse(raw, url, datasend) {
         isEmbed: true,
         sniffer: true,
         headers: { "Referer": BASEURL + "/" },
+        audioUrl: audioUrl,
         subtitles: []
       });
     }
@@ -655,7 +673,7 @@ function parseDetailResponse(raw, url, datasend) {
     // Mặc định: coi như embed
     if (clean.indexOf("http") === 0) {
       return JSON.stringify({
-        url: clean, mimeType: "", isEmbed: true, sniffer: true, headers: {}, subtitles: []
+        url: clean, mimeType: "", isEmbed: true, sniffer: true, headers: {}, audioUrl: audioUrl, subtitles: []
       });
     }
   } catch (e) { logErr("parseDetailResponse " + (e.message || e)); }

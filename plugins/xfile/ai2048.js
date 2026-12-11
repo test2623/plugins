@@ -6,6 +6,8 @@
 var SITE = "https://2048ai.vip";
 var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 var PRODUCT_ID = "1";
+// API tách host riêng (2048ai.vip/api/v1 giờ trả SPA HTML). Lấy từ bundle frontend.
+var API_BASE = "https://mdaiapi.2346dv1m.work/api/v1";
 
 var M3U8_WORKER = "https://proxym3u8.alokillgtv.workers.dev";
 var TRANS_WORKER = "https://trans.alokillgtv02.workers.dev";
@@ -38,7 +40,7 @@ function proxyImage(u) {
     // ảnh 2048ai trả trực tiếp được (Referer do plugin set); KHÔNG bọc worker vì worker cache theo path → trùng ảnh
     return absoluteUrl(u);
 }
-function apiUrl(path) { return SITE + "/api/v1" + path; }
+function apiUrl(path) { return API_BASE + path; }
 function httpGetJson(url) {
     try {
         var r = httpRequest(url, { method: "GET", headers: { "User-Agent": UA, "Referer": SITE + "/", "Accept": "application/json, text/plain, */*" } });

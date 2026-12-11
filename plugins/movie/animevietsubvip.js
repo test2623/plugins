@@ -1,7 +1,7 @@
 //BASEURL = "https://animevietsub.work"
-BASEURL = "https://animevietsub.news"
+BASEURL = "https://animevietsub.zone"
 var iddomain = "animevietsub"
-BASEURL = "https://animevietsub.news";
+BASEURL = "https://animevietsub.zone";
 
 BASESOURCE = "";
 var popup_html = "";
@@ -49,16 +49,18 @@ if (typeof httpRequest === "function") {
       var resobj = JSON.parse(res.body);
       if (resobj && resobj[iddomain] && resobj[iddomain].new) {
         BASEURL = resobj[iddomain].new;
-        if (/animevietsub\.(?:sale|work|tv|fan)/i.test(BASEURL)) {
-          BASEURL = "https://animevietsub.news";
+        // .news / .sale hay chết hoặc bị Cloudflare chặn DNS → ép về .zone (domain đang sống,
+        // vaxplayer dùng .zone và chạy được). Giữ .zone nếu domain.json đã trả .zone.
+        if (!/animevietsub\.zone/i.test(BASEURL)) {
+          BASEURL = "https://animevietsub.zone";
         }
       }
     } catch(e) {}
   } else {
-    BASEURL = "https://animevietsub.news";
+    BASEURL = "https://animevietsub.zone";
   }
 } else {
-  BASEURL = "https://animevietsub.news";
+  BASEURL = "https://animevietsub.zone";
 }
 
 BASELINK = BASEURL;

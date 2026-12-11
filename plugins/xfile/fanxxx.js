@@ -8,7 +8,7 @@ function getManifest() {
     return JSON.stringify({
       "id": "fanxxx",
       "name": "Fanxxx [XXX]",
-      "version": "2.2",
+      "version": "2.3",
       "author": "Alokillgtv",
       "info": "",
       "baseUrl": BASEURL,
@@ -219,12 +219,19 @@ function parseMovieDetail(html, url) {
     log("parseMovieDetail[url]: \n" + url);
     try {        
         // === BƯỚC 2: TRÍCH XUẤT THÔNG TIN PHIM ===  
+        var pg = (html == null) ? "" : String(html);
+        function _og(prop) {
+            var re = new RegExp('<meta[^>]+(?:property|name)=["\']' + prop + '["\'][^>]+content=["\']([^"\']+)["\']', "i");
+            var mm = pg.match(re);
+            return mm ? mm[1] : "";
+        }
         var id = url;
-        var posterUrl = "/1.png";
-        var backdropUrl = "/1.png";
-        var title = "Title";
+        var posterUrl = _og("og:image");
+        var backdropUrl = posterUrl;
+        var title = _og("og:title") || (pg.match(/<title>([^<]+)/i) || [])[1] || "Fanxxx";
+        title = title.replace(/\s*-\s*FANXXX\.ORG\s*$/i, "").trim();
         var originName = title;
-        var description = "description";
+        var description = _og("og:description") || title;
         var director = "director";
         var casts = "casts";
         var category = "category";
@@ -257,22 +264,17 @@ function parseMovieDetail(html, url) {
         var category = merge.join(", ");
         */
         var servers = [];
-        var episodes = [];
-        var $doc = _$(html);
-        var stream = $doc.find(".responsive-player iframe").attr("src");
-         episodes.push({
-            id: stream,
+        // Episode id = chinh URL trang chi tiet. Player se fetch trang nay roi goi
+        // parseDetailResponse -> bóc iframe embed (hgcloud.to) va WebView sniff m3u8.
+        var episodes = [{
+            id: url,
             name: "Xem Ngay",
-            slug: "tap-full"
-        })
+            slug: "full"
+        }];
         servers.push({
             name: "Server",
-            episodes: [{
-                id: "link-page",
-                name: "Xem Ngay",
-                slug: "fullVideo"
-            }]            
-       })  
+            episodes: episodes
+        });
         var $return = JSON.stringify({
             id: url || "",
             title: title || "",
@@ -315,29 +317,66 @@ function parseMovieDetail(html, url) {
 
 // ===== HÀM TẠO XỬ LÝ STREAM PHIM BEGIN ======
 {
+  function _fxSnifferJs() {
+    return "(function(){if(window.__fxSniff)return;window.__fxSniff=1;var sent={};function send(u){try{if(!u)return;u=new URL(u,document.baseURI||location.href).href;if(!/(\\.m3u8|\\.mp4)([?#]|$)/i.test(u)||sent[u])return;sent[u]=1;var h=JSON.stringify({Referer:location.href,'User-Agent':navigator.userAgent,mimeType:/\\.m3u8/i.test(u)?'application/x-mpegURL':'video/mp4'});if(window.SnifferBridge&&window.SnifferBridge.play)window.SnifferBridge.play(u,h);if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.m3u8Detected)webkit.messageHandlers.m3u8Detected.postMessage(u);}catch(e){}}function scan(){try{var v=document.querySelectorAll('video');for(var i=0;i<v.length;i++){if(v[i].currentSrc)send(v[i].currentSrc);if(v[i].src)send(v[i].src);var s=v[i].querySelectorAll('source');for(var j=0;j<s.length;j++)send(s[j].src);}}catch(e){}}try{var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{send(u)}catch(e){};return xo.apply(this,arguments);};}catch(e){}try{if(window.fetch){var f=window.fetch;window.fetch=function(i){try{send(typeof i==='string'?i:(i&&i.url))}catch(e){};return f.apply(this,arguments);};}}catch(e){}setInterval(scan,700);scan();[300,1000,2500,5000,9000].forEach(function(t){setTimeout(scan,t)});})();";
+  }
   function parseDetailResponse(html, url) {
      console.log("parseDetailResponse dang xu ly: " + url);
     try {
-      var stream = url;
-      // Mimetype application/x-mpegURL video/mp4
-      console.log("parseDetailResponse fetch\n" + stream);
-      var $return = JSON.stringify({
-        url: stream,
-        isEmbed: false,
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-          "Referer": BASEURL,
-          "Origin": BASEURL,
-          "Stream-Regex": "https?:\\/\\/[^\"']+\\.(?:vl|m3u8|xyz)[^\"']*"
-        },
-        subtitles: [{
-          lang: "",
-          url: ""
-        }],
-        
-      });
-      console.log("Return Parse:\n" + $return)
-      return $return
+      var page = (html == null) ? "" : String(html);
+      // Neu app khong truyen html (vaxplayer co the dung Stream-Regex) -> tu fetch trang detail.
+      if ((!page || page.length < 200) && /^https?:\/\//i.test(url) && typeof httpRequest === "function") {
+        try {
+          var _r = httpRequest(url, { method: "GET", headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Referer": BASEURL } });
+          page = (typeof _r === "string") ? _r : (_r && _r.body != null ? String(_r.body) : "");
+        } catch (e) {}
+      }
+      var _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+      // 1) Trang chi tiet co <iframe> embed (vd hgcloud.to/e/...) -> tra embed + Custom-Js de WebView sniff m3u8.
+      var _im = page.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+      var _iframe = _im ? _im[1].trim() : "";
+      if (_iframe) {
+        if (_iframe.indexOf("//") === 0) _iframe = "https:" + _iframe;
+        else if (!/^https?:\/\//i.test(_iframe)) { try { _iframe = new URL(_iframe, url).href; } catch (e) {} }
+      }
+      // 2) Khong co iframe: co the da la trang embed (Loading...) -> chinh URL la embed can sniff.
+      if (!_iframe && /^https?:\/\//i.test(url) && !/\.(m3u8|mp4|mkv|webm|mpd)([?#]|$)/i.test(url)) {
+        _iframe = url;
+      }
+      if (_iframe && /^https?:\/\//i.test(_iframe)) {
+        var $embed = JSON.stringify({
+          url: _iframe,
+          isEmbed: true,
+          headers: {
+            "User-Agent": _UA,
+            "Referer": BASEURL,
+            "Origin": BASEURL,
+            "Custom-Js": _fxSnifferJs()
+          },
+          subtitles: []
+        });
+        console.log("Return EmbedIframe:\n" + $embed);
+        return $embed;
+      }
+      // 3) Khong co embed: thu boc link media truc tiep trong HTML.
+      var _m = page.match(/(https?:\/\/[^\s"'<>\\]+\.(?:m3u8|mp4|mkv|webm|mpd)[^\s"'<>\\]*)/i);
+      if (_m && _m[1]) {
+        var _mu = _m[1].replace(/&amp;/g, "&").trim();
+        var $direct = JSON.stringify({
+          url: _mu,
+          isEmbed: false,
+          mimeType: /\.mp4([?#]|$)/i.test(_mu) ? "video/mp4" : "application/x-mpegURL",
+          headers: { "User-Agent": _UA, "Referer": BASEURL, "Origin": BASEURL },
+          subtitles: []
+        });
+        console.log("Return Direct:\n" + $direct);
+        return $direct;
+      }
+      console.log("parseDetailResponse: khong tim thay stream url=" + url);
+      return JSON.stringify({ url: "", isEmbed: false, headers: {}, subtitles: [] });
     } catch (e) {
       console.log("parseDetailResponse[err]:\n " + e);
       return JSON.stringify({ 
@@ -351,27 +390,39 @@ function parseMovieDetail(html, url) {
   function parseEmbedResponse(html, url) {
     log("parseEmbedResponse [url]: " + url); //console.log("parseEmbedResponse [Raw]: " + html);
     try {
-      var stream = "";
-      var customJS = clearJS(rawJS);
-      // Mimetype application/x-mpegURL video/mp4
-      console.log("parseEmbedResponse fetch\n" + stream);
-  
+      var page = (html == null) ? "" : String(html);
+      var _UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+      // Neu HTML embed da chua link media truc tiep -> tra thang.
+      var _m = page.match(/(https?:\/\/[^\s"'<>\\]+\.(?:m3u8|mp4|mkv|webm|mpd)[^\s"'<>\\]*)/i);
+      if (_m && _m[1]) {
+        var _mu = _m[1].replace(/&amp;/g, "&").trim();
+        var $direct = JSON.stringify({
+          url: _mu,
+          isEmbed: false,
+          mimeType: /\.mp4([?#]|$)/i.test(_mu) ? "video/mp4" : "application/x-mpegURL",
+          headers: { "User-Agent": _UA, "Referer": BASEURL, "Origin": BASEURL },
+          subtitles: []
+        });
+        console.log("Return EmbedDirect:\n" + $direct);
+        return $direct;
+      }
+      // Neu HTML co iframe khac -> chuyen tiep embed do.
+      var _im = page.match(/<iframe[^>]+src=["']([^"']+)["']/i);
+      var _next = _im ? _im[1].trim() : "";
+      if (_next && _next.indexOf("//") === 0) _next = "https:" + _next;
+      else if (_next && !/^https?:\/\//i.test(_next)) { try { _next = new URL(_next, url).href; } catch (e) {} }
+      if (!_next) _next = url;
+      // Trang embed chay JS -> giu isEmbed + Custom-Js de WebView sniff m3u8.
       var $return = JSON.stringify({
-        url: stream,
-        mimeType: "",
-        isEmbed: false,
+        url: _next,
+        isEmbed: true,
         headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-          "Referer": "https://novahd.cc",
-          "Origin": "https://novahd.cc",
-          "Block-Ads": false,
-          "Block-Css": "",
-          "Custom-Js": customJS
+          "User-Agent": _UA,
+          "Referer": BASEURL,
+          "Origin": BASEURL,
+          "Custom-Js": _fxSnifferJs()
         },
-        subtitles: [{
-          lang: "",
-          url: ""
-        }],      
+        subtitles: []
       });
       console.log("Return Embed:\n" + $return)
       return $return
