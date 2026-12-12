@@ -3124,12 +3124,11 @@ function parseMovieDetail(html, apiUrl, datasend) {
       id: epUrl,
       slug: "ep-" + (i + 1),
       name: iqVaxEpisodeName(ep.name, i),
-      thumb: preferHttps(detail.cover || ""),
       datasend: iqVaxJson({ url: epUrl })
     });
   }
   if (!episodes.length) {
-    episodes.push({ id: url, slug: "ep-1", name: trimText(detail.name || "Phát"), thumb: preferHttps(detail.cover || ""), datasend: iqVaxJson({ url: url }) });
+    episodes.push({ id: url, slug: "ep-1", name: trimText(detail.name || "Phát"), datasend: iqVaxJson({ url: url }) });
   }
   return iqVaxJson({
     id: detail.bookId || url,

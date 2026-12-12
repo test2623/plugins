@@ -6,7 +6,7 @@ function getManifest() {
         "id": "superporn",          
         "name": "SuperPorn [XXX]",
         "description": "XXX Hay",
-        "version": "3.6.10",     
+        "version": "3.6.11",     
       	"info": "",
         "baseUrl": "https://www.superporn.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/superporn.png", 
@@ -212,19 +212,62 @@ function parseMovieDetail(html,$url) {
     });
 }
 
+function superpornFindStream(html) {
+  var h = String(html || "");
+  // 1) <video src=...> (thường là mp4 CDN kèm ?secure=token)
+  var m = h.match(/<video[^>]*>[\s\S]*?\bsrc=["']([^"']+)["']/i);
+  if (m && m[1]) return m[1].replace(/&amp;/g, "&");
+  // 2) mp4 CDN trực tiếp
+  var mp4 = h.match(/https?:\/\/cdnst[0-9]*\.superporn\.com\/[^"'\s<>]+\.mp4(?:\?[^"'\s<>]*)?/i);
+  if (mp4) return mp4[0].replace(/&amp;/g, "&");
+  // 3) m3u8 bất kỳ
+  var m3 = h.match(/https?:\/\/[^"'\s<>]+\.m3u8[^"'\s<>]*/i);
+  if (m3) return m3[0].replace(/&amp;/g, "&");
+  return "";
+}
+
+function getStreamLink(episodeId, datasend) {
+  try {
+    var u = String(episodeId || "").trim();
+    if (!u) return "";
+    if (!/^https?:\/\//i.test(u)) u = BASEURL + "/" + u.replace(/^\/+/, "");
+    var html = "";
+    if (typeof httpRequest === "function") {
+      var r = httpRequest(u, { method: "GET", headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36", "Referer": BASEURL + "/", "Accept": "text/html,application/xhtml+xml,*/*" } });
+      html = (r && typeof r.body === "string") ? r.body : (r && r.data ? String(r.data) : "");
+    }
+    if (html && html.length > 200) {
+      var s = superpornFindStream(html);
+      try { console.log("[superporn] getStreamLink len=" + html.length + " stream=" + s); } catch (e) {}
+      if (s) return JSON.stringify({ "url": s, "isEmbed": false, "mimeType": /\.m3u8(?:[?#]|$)/i.test(s) ? "application/x-mpegURL" : "video/mp4", "headers": { "Referer": BASEURL + "/", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" }, "subtitles": [] });
+    }
+    return "";
+  } catch (e) { return ""; }
+}
+
 function parseDetailResponse(html, url) {
   try {
+    var stream = superpornFindStream(html);
+    if (stream) {
+      try { console.log("[superporn] stream=" + stream); } catch (e) {}
+      return JSON.stringify({
+        "url": stream,
+        "isEmbed": false,
+        "mimeType": /\.m3u8(?:[?#]|$)/i.test(stream) ? "application/x-mpegURL" : "video/mp4",
+        "headers": {
+          "Referer": BASEURL + "/",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+        },
+        "subtitles": []
+      });
+    }
     return JSON.stringify({
       "url": "",
       "isEmbed": false,
       "mimeType": "video/mp4",
-      "headers": {
-        "Referer": BASEURL,
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-      },
+      "headers": { "Referer": BASEURL + "/", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" },
       "subtitles": []
     });
-    
   } catch (e) {
     return JSON.stringify({ "url": "", "headers": {} });
   }

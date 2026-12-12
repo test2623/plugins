@@ -3,16 +3,16 @@
 // =============================================================================
 var iddomain = "sexmup"
 NEWDOMAIN = true;
-BASEURL = "https://phim.gaimupvc.com";
+BASEURL = "https://sexmupxinh.cc";
 DEV = "true";
 function getManifest() {
     return JSON.stringify({
         "id": "sexmup",          
         "name": "sexmup [XXX]",
         "description": "XXX Hay",
-        "version": "2.7",      
+        "version": "2.8",      
       	"info": "",
-        "baseUrl": "https://sexmupxinh.net",
+        "baseUrl": "https://sexmupxinh.cc",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/sexmup.png", 
         "isEnabled": true,
         "isAdult": true,
@@ -188,7 +188,7 @@ function parseListResponse(html) {
     try {
         var items = [];
         // Theme moi: li.item-movie > a[title][href] > img.movie-thumbnail.video-image
-        var regex = /class="item-movie"[\s\S]*?<a\s+title="([^"]+)"\s+href="([^"]+)"[\s\S]*?(<img[^>]*class="[^"]*video-image[^"]*"[^>]*>)/g;
+        var regex = /class="(?:item-movie|video-list)"[\s\S]*?<a\s+title="([^"]+)"\s+href="([^"]+)"[\s\S]*?(<img[^>]*class="[^"]*video-image[^"]*"[^>]*>)/g;
         var imgSrcRegex = /\bsrc="([^"]+)"/i;
         var dataSrcRegex = /\bdata-src="([^"]+)"/i;
         var imageRegex = /\.(jpg|jpeg|png|gif|webp|bmp)(\?.*)?$/i;
@@ -224,7 +224,7 @@ function parseListResponse(html) {
         var totalPages = 1;
 
         if (html) {
-            var curMatch = html.match(/class="currentpage"[^>]*>\s*(\d+)\s*<\/a>/i);
+            var curMatch = html.match(/class="currentpage"[^>]*>\s*(\d+)\s*<\/a>/i) || html.match(/class="active"[^>]*>\s*(\d+)\s*<\/a>/i);
             if (curMatch && curMatch[1]) currentPage = parseInt(curMatch[1], 10);
             var pageNums = html.match(/\/page\/(\d+)\//g) || [];
             for (var pi = 0; pi < pageNums.length; pi++) {
@@ -304,18 +304,24 @@ function parseDetailResponse(html, apiUrl) {
         // The detail page creates the player URL asynchronously; resolve it natively
         // so ExoPlayer receives the actual HLS playlist instead of the embed page.
         if (playerId && typeof httpRequest === "function") {
-            // Endpoint hien tai la /player.php (tra ve embed URL), /player-proxy.php cu da 404.
-            var proxyUrl = BASEURL + "/player.php?id=" + encodeURIComponent(playerId);
-            var proxy = httpRequest(proxyUrl, {
-                method: "GET",
-                headers: {
-                    "Accept": "text/plain, */*",
-                    "Referer": BASEURL + "/",
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36"
-                },
-                timeout: 15000
-            });
-            var embedUrl = proxy && proxy.body ? String(proxy.body).trim() : "";
+            // Site mới (sexmupxinh.cc) dùng /player-proxy.php?id= (trả embed URL).
+            // Giữ fallback /player.php cho domain cũ.
+            var endpoints = ["/player-proxy.php?id=", "/player.php?id="];
+            var embedUrl = "";
+            for (var ei = 0; ei < endpoints.length && !embedUrl; ei++) {
+                var proxyUrl = BASEURL + endpoints[ei] + encodeURIComponent(playerId) + "&_ts=" + (new Date().getTime());
+                var proxy = httpRequest(proxyUrl, {
+                    method: "GET",
+                    headers: {
+                        "Accept": "text/plain, */*",
+                        "Referer": BASEURL + "/",
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36"
+                    },
+                    timeout: 15000
+                });
+                var body = proxy && proxy.body ? String(proxy.body).trim() : "";
+                if (/^https?:\/\//i.test(body)) embedUrl = body;
+            }
             if (/^https?:\/\//i.test(embedUrl)) {
                 var em = embedUrl.match(/^(https?:\/\/[^/]+\/video\/[^?#/]+)(?:\/[^?#]*)?(?:\?([^#]*))?/i);
                 if (em) {

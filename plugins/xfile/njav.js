@@ -12,7 +12,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "njav",
         "name": "NJAV",
-        "version": "1.1.8",
+        "version": "1.2.2",
         "baseUrl": "https://www.njav.com",
         "referrer": "https://www.njav.com/",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/njav.png",
@@ -575,6 +575,25 @@ function parseDetailResponse(htmlContent, pageUrl) {
     });
 }
 
+// Custom-Js chạy trong WebView trang /vv/: tự fetch /jm/<token> (cùng origin, có cookie/Cloudflare)
+// rồi bóc m3u8 và đẩy sang SnifferBridge. Dùng khi httpRequest tới /jm/ bị chặn (status=0).
+function njavVvSnifferJs() {
+    return "(function(){try{\n" +
+        "function L(m){try{if(window.SnifferBridge&&window.SnifferBridge.log)window.SnifferBridge.log('[njav] '+m);}catch(e){}}\n" +
+        "L('vv-trigger start url='+location.href);\n" +
+        "var h=document.documentElement.outerHTML;\n" +
+        "var j=h.match(/\\/jm\\/[A-Za-z0-9+/=]+/);\n" +
+        "L('jmToken='+(j?j[0]:'NONE'));\n" +
+        "if(j){var f=document.getElementById('video-frame');if(f){f.src=j[0];f.style.display='block';L('iframe.src set');}var th=document.querySelector('.thumbnail');if(th)th.style.display='none';try{if(typeof clink==='function'){clink();L('clink called');}}catch(e){L('clink err '+e);}}\n" +
+        "function send(u){try{if(!u)return;var s=String(u);var m=s.match(/https?:\\/\\/[^\"'\\s]+?\\.m3u8[^\"'\\s]*/);if(!m)return;L('FOUND m3u8 '+m[0]);if(window.SnifferBridge&&window.SnifferBridge.play)window.SnifferBridge.play(m[0],JSON.stringify({Referer:location.href,'User-Agent':navigator.userAgent}));}catch(e){}}\n" +
+        "try{var of=window.fetch;window.fetch=function(i){try{send(typeof i==='string'?i:(i&&i.url));}catch(e){}return of.apply(this,arguments);};L('fetch hook');}catch(e){}\n" +
+        "try{var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{send(u);}catch(e){}return xo.apply(this,arguments);};L('xhr hook');}catch(e){}\n" +
+        "function scan(){try{var v=document.querySelectorAll('video');for(var i=0;i<v.length;i++){send(v[i].currentSrc);send(v[i].src);}}catch(e){}}\n" +
+        "try{new MutationObserver(scan).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']});}catch(e){}\n" +
+        "setInterval(scan,800);scan();\n" +
+        "}catch(e){try{if(window.SnifferBridge&&window.SnifferBridge.log)window.SnifferBridge.log('[njav] trigger ERR '+e);}catch(_){}}})();";
+}
+
 // Unescape URL nằm trong string JSON/JS: https:\/\/... \u0026 ... &amp;
 function njavUnescapeUrl(raw) {
     if (!raw) return "";
@@ -603,6 +622,18 @@ function njavExtractJmM3u8(htmlContent) {
         var genericM3u8 = htmlContent.match(/(https?:\\?\/\\?\/[^\s"'<>]+?\.m3u8[^\s"'<>]*)/i)
                        || htmlContent.match(/(https?:\/\/[^\s"'<>]+?\.m3u8[^\s"'<>]*)/i);
         if (genericM3u8) m3u8Url = njavUnescapeUrl(genericM3u8[1]);
+    }
+    // Player /jm/ có thể dùng JS packed eval(p,a,c,k,e,d) → giải nén rồi tìm m3u8.
+    if (!m3u8Url || m3u8Url.indexOf("http") !== 0) {
+        try {
+            var evM = htmlContent.match(/eval\(function\(p,a,c,k,e,d\)[\s\S]*?\}\(['"][\s\S]*?['"],\s*\d+,\s*\d+,\s*'[\s\S]*?'\.split\('\|'\)\)\)/);
+            if (!evM) evM = htmlContent.match(/eval\(function\(p,a,c,k,e,d\)[\s\S]*?\}\([\s\S]*?\.split\('\|'\)\)\)/);
+            if (evM && typeof unpack === "function") {
+                var un = unpack(evM[0]);
+                var um = un.match(/(https?:\\?\/\\?\/[^\s"'<>]+?\.m3u8[^\s"'<>]*)/i);
+                if (um) m3u8Url = njavUnescapeUrl(um[1]);
+            }
+        } catch (e) {}
     }
     if (m3u8Url && m3u8Url.indexOf("http") === 0) {
         /*
@@ -762,7 +793,7 @@ function getStreamLink(episodeId, datasend) {
             url: embedUrl,
             isEmbed: true,
             headers: Object.assign(njavJmHeaders("https://www.njav.com/"), {
-                "Custom-Js": njavHelvidCustomJs()
+                "Custom-Js": (njavVvSnifferJs() + njavHelvidCustomJs())
             }),
             subtitles: []
         });
@@ -791,6 +822,72 @@ function njavJmHeaders(ref) {
     };
 }
 
+function njavGetHtml(u, ref) {
+    if (typeof httpRequest !== "function") return "";
+    try {
+        var r = httpRequest(u, { headers: njavJmHeaders(ref || "https://www.njav.com/") });
+        if (typeof r === "string") return r;
+        if (r && typeof r.body === "string") return r.body;
+        if (r && r.data != null) return String(r.data);
+    } catch (e) {}
+    return "";
+}
+
+function njavAbsUrl(u, base) {
+    try { return new URL(u, base).href; } catch (e) {
+        if (/^https?:\/\//i.test(u)) return u;
+        var m = String(base || "").match(/^(https?:\/\/[^\/]+)/);
+        if (m) return m[1] + (u.charAt(0) === "/" ? "" : "/") + u;
+        return u;
+    }
+}
+
+// Resolve m3u8 từ trang /jm/: bóc m3u8 trực tiếp, nếu không có thì fetch <script src>/<iframe src>
+// (player thường đặt m3u8 trong JS ngoài / packed eval) rồi tìm.
+function njavResolveJmDeep(body, jmUrl) {
+    var direct = njavExtractJmM3u8(body);
+    if (direct) { try { console.log("[njav] deep: m3u8 in /jm/ body"); } catch (e) {} return direct; }
+    if (typeof httpRequest !== "function") return "";
+    var urls = [], seen = {}, m;
+    var re = /<(script|iframe|source)[^>]+src=["']([^"']+)["']/gi;
+    while ((m = re.exec(body)) !== null) {
+        var u = njavAbsUrl(m[2], jmUrl);
+        if (/^https?:\/\//i.test(u) && !seen[u]) { seen[u] = 1; urls.push(u); }
+        if (urls.length >= 6) break;
+    }
+    try { console.log("[njav] deep: /jm/ subresources=" + urls.length); } catch (e) {}
+    for (var i = 0; i < urls.length; i++) {
+        if (/\.(css|png|jpg|jpeg|gif|svg|woff2?|ico)(\?|$)/i.test(urls[i])) continue;
+        var b = njavGetHtml(urls[i], jmUrl);
+        if (!b) continue;
+        var d = njavExtractJmM3u8(b);
+        if (d) { try { console.log("[njav] deep: m3u8 in sub " + urls[i].slice(0, 80)); } catch (e) {} return d; }
+        // đệ quy 1 tầng cho iframe player
+        if (i < 3 && /<script|<iframe/i.test(b) && b.length < 400000) {
+            var d2 = njavResolveJmDeepShallow(b, urls[i]);
+            if (d2) return d2;
+        }
+    }
+    return "";
+}
+
+function njavResolveJmDeepShallow(body, baseUrl) {
+    var d = njavExtractJmM3u8(body);
+    if (d) return d;
+    if (typeof httpRequest !== "function") return "";
+    var m, re = /<(script|iframe)[^>]+src=["']([^"']+)["']/gi, n = 0;
+    while ((m = re.exec(body)) !== null) {
+        if (n++ >= 4) break;
+        var u = njavAbsUrl(m[2], baseUrl);
+        if (!/^https?:\/\//i.test(u) || /\.(css|png|jpg|jpeg|gif|svg|woff2?|ico)(\?|$)/i.test(u)) continue;
+        var b = njavGetHtml(u, baseUrl);
+        if (!b) continue;
+        var dd = njavExtractJmM3u8(b);
+        if (dd) { try { console.log("[njav] deep2: m3u8 in " + u.slice(0, 80)); } catch (e) {} return dd; }
+    }
+    return "";
+}
+
 function parseEmbedResponse(htmlContent, pageUrl) {
     pageUrl = String(pageUrl || "");
     if (pageUrl.indexOf("/vv/") !== -1) {
@@ -811,8 +908,9 @@ function parseEmbedResponse(htmlContent, pageUrl) {
                         headers: njavJmHeaders(pageUrl)
                     });
                     if (r && (r.ok || (r.status >= 200 && r.status < 300)) && (r.body || r.data)) {
-                        var directM3u8 = njavExtractJmM3u8(typeof r.body === "string" ? r.body : r.data);
-                        try { console.log("[njav] httpRequest jm → m3u8=" + (directM3u8 ? "OK" : "MISS")); } catch (e2) {}
+                        var _jmb = (typeof r.body === "string" ? r.body : r.data) || "";
+                        var directM3u8 = njavResolveJmDeep(_jmb, jmUrl);
+                        try { var _jb = (typeof r.body === "string" ? r.body : r.data) || ""; console.log("[njav] httpRequest jm → m3u8=" + (directM3u8 ? "OK" : "MISS") + " len=" + _jb.length + " head=" + _jb.replace(/\s+/g, " ").slice(0, 160)); } catch (e2) {}
                         if (directM3u8) {
                             return njavStreamResult(directM3u8);
                         }
@@ -822,20 +920,19 @@ function parseEmbedResponse(htmlContent, pageUrl) {
                 } catch (e) {}
             }
 
-            // Fallback: MỞ TRANG PLAYER /vv/ trong WebView (không mở /jm/ trực tiếp).
-            // Trang /vv/ tự nạp /jm/ rồi helvid; kèm Custom-Js bắt helvid m3u8 (như webview).
-            // Native OkHttp bị WAF reset khi gọi /jm/ nên trước đây mở /jm/ không ra stream.
+            // /jm/ bị WAF nếu mở TRỰC TIẾP (Referer sai). Phải nạp /jm/ dạng IFRAME từ /vv/
+            // (trình duyệt gửi Referer=/vv/ → pass) → Custom-Js tự set #video-frame=/jm/ + hook helvid.
             return JSON.stringify({
                 url: pageUrl || jmUrl,
                 isEmbed: true,
                 headers: Object.assign(njavJmHeaders("https://www.njav.com/"), {
-                    "Custom-Js": njavHelvidCustomJs()
+                    "Custom-Js": (njavVvSnifferJs() + njavHelvidCustomJs())
                 })
             });
         }
     } else if (pageUrl.indexOf("/jm/") !== -1) {
-        // Step 3: From /jm/ page, extract the m3u8 stream URL
-        var m3u8Direct = njavExtractJmM3u8(htmlContent);
+        // Step 3: From /jm/ page, extract the m3u8 stream URL (deep: kể cả script/iframe con)
+        var m3u8Direct = njavResolveJmDeep(htmlContent, pageUrl);
         if (m3u8Direct) {
             return njavStreamResult(m3u8Direct);
         }

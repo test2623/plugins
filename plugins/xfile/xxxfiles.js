@@ -317,17 +317,30 @@ function parseMovieDetail(html, $url) {
 
 function parseDetailResponse(html, url) {
     try {
+        var page = String(html || "");
+        // xxxfiles dùng <source src='...get_file/...mp4'> (KVS).
+        var m = page.match(/<source[^>]+src=['"]([^'"]+)['"]/i)
+             || page.match(/(https?:\/\/[^"'\s]+\/get_file\/[^"'\s]+)/i)
+             || page.match(/(https?:\/\/[^"'\s]+\.(?:mp4|m3u8)[^"'\s]*)/i);
+        var stream = "";
+        if (m && m[1]) stream = String(m[1]).replace(/&amp;/g, "&");
+        if (!stream) {
+            var u = String(url || "").split("|")[0].replace(/#.*$/, "");
+            if (/^https?:\/\//i.test(u) && /\.(mp4|m3u8)(\/|\?|#|$)/i.test(u)) stream = u;
+        }
+        if (!stream) return JSON.stringify({ "url": "", "headers": {} });
+        var hls = /\.m3u8(\/|\?|#|$)/i.test(stream);
         return JSON.stringify({
-          "url":"",
-          "isEmbed": false,
-          "mimeType": "video/mp4",
-          "headers": {
-            "Referer": BASEURL,
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-          },
-          "subtitles": []
+            "url": stream,
+            "isEmbed": false,
+            "mimeType": hls ? "application/x-mpegURL" : "video/mp4",
+            "headers": {
+                "Referer": BASEURL + "/",
+                "Origin": BASEURL,
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            },
+            "subtitles": []
         });
-        
     } catch (e) {
         return JSON.stringify({ "url": "", "headers": {} });
     }

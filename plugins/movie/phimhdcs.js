@@ -1,12 +1,14 @@
 // =============================================================================
 // CONFIGURATION & METADATA
 // =============================================================================
+try { if (typeof console !== 'undefined' && console.log) console.log('PHIMHDCS_BOOT v1.2.8 loaded'); } catch (e) {}
 
 function getManifest() {
+    try { log('PHIMHDCS getManifest'); } catch (e) {}
     return JSON.stringify({
         "id": "phimhdcs",
         "name": "PhimHDCS",
-        "version": "1.2.6",
+        "version": "1.2.8",
         "baseUrl": "https://phimhdcss.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/phimhdcs.png",
         "isEnabled": true,
@@ -24,8 +26,9 @@ function log(msg) {
 }
 
 function getHomeSections() {
+    try { log('PHIMHDCS getHomeSections'); } catch (e) {}
     return JSON.stringify([
-        { slug: 'top-phim-ngay', title: 'Top Phim Ngày', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'top-phim-ngay', title: 'Top Phim Ngày [v1.2.8]', type: 'Horizontal', path: 'danh-sach' },
         { slug: 'bang-xep-hang', title: 'Phim Đề Cử', type: 'Horizontal', path: 'danh-sach' },
         { slug: 'phim-chieu-rap', title: 'Phim Chiếu Rạp', type: 'Horizontal', path: 'danh-sach' },
         { slug: 'phim-ngan', title: 'Phim Ngắn', type: 'Horizontal', path: 'the-loai' },
@@ -102,6 +105,7 @@ function getFilterConfig() {
 
 function getUrlList(slug, filtersJson) {
     try {
+        try { log('PHIMHDCS getUrlList ' + slug); } catch (e) {}
         var filters = JSON.parse(filtersJson || "{}");
         var page = filters.page || 1;
         var baseUrl = "https://phimhdcss.com";
@@ -264,6 +268,7 @@ function parseListResponse(htmlContent) {
         if (currentPageMatch) currentPage = parseInt(currentPageMatch[1]);
 
         var filterOptions = parseDynamicFilters(htmlContent);
+        try { log('PHIMHDCS parseList items=' + movies.length); } catch (e) {}
 
         return JSON.stringify({
             items: movies,

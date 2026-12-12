@@ -5,7 +5,7 @@
 // =============================================================================
 
 var SITE = "https://supjav.blog";
-var PLAY_HOST = "https://upload18.org";
+var PLAY_HOST = "https://playrandom.click";
 var UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 var PLAY_HEADERS = { "User-Agent": UA, "Referer": PLAY_HOST + "/" };
 
@@ -134,7 +134,7 @@ function getManifest() {
     return JSON.stringify({
       "id": "supjav",
       "name": "supjav",
-      "version": "1.1.5",
+      "version": "1.1.6",
       "author": "alokillgtv",
       "info": "Nguồn XXX JAV siêu chất lượng",
       "description": "Nguồn XXX JAV siêu chất lượng",
@@ -518,7 +518,12 @@ function parseDetailHtml(html) {
   var descHtml = (html.match(/<div class="description"[^>]*>([\s\S]{0,2000}?)<a href="javascript/) || [])[1] || "";
   var desc = clean(descHtml);
 
-  var embed = (html.match(/<iframe src="([^"]+)"/) || [])[1] || "";
+  var embed = (html.match(/<iframe[^>]*\ssrc=["']([^"']+)["']/i) || [])[1] || "";
+  // Site mới dựng iframe bằng JS (không có thẻ "<iframe"): bóc URL play host trong HTML.
+  if (!embed) {
+    var em = html.match(/https?:\/\/(?:playrandom\.click|upload18\.(?:org|cc))\/play\/index\/[A-Za-z0-9_-]+/i);
+    if (em) embed = em[0];
+  }
   if (embed && !/^https?:\/\//.test(embed)) {
     embed = embed.charAt(0) === "/" ? PLAY_HOST + embed : PLAY_HOST + "/" + embed;
   }
@@ -568,51 +573,22 @@ function parseMovieDetail(html, url, datasend) {
     var d = parseDetailHtml(html || "");
 
     var slug = String(url || "").replace(/\/+$/, "").split("/").pop() || "full";
+    // Không prefetch qua OkHttp (Cloudflare hay chặn → chậm). Luôn dựng 1 tập;
+    // play lúc nào sẽ lấy m3u8/720p (hoặc WebView sniffer nếu PLAYER_CONFIG bị ẩn).
     var embed = d.embed || (PLAY_HOST + "/play/index/" + slug);
-
-    // 预取播放页配置，判断可用线路
-    var embedHtml = httpGet(embed, makeHeaders(SITE + "/"));
-    var cfg = parsePlayerConfig(embedHtml);
-
+    if (embed && !/^https?:\/\//i.test(embed)) {
+      embed = PLAY_HOST + (embed.charAt(0) === "/" ? "" : "/") + embed;
+    }
     var lineSep = embed.indexOf("?") >= 0 ? "&" : "?";
-    var episodes = [];
-    if (cfg) {
-      var idsList = [];
-      if (cfg.m3u8) {
-        idsList.push({ name: "notextA", url: embed + lineSep + "line=m3u8" });
-      }
-      if (cfg.alternate720) {
-        idsList.push({ name: "notextB", url: embed + lineSep + "line=720p" });
-      }
-
-      if (idsList.length > 1) {
-        episodes.push({
-          name: "notext",
-          slug: "full",
-          id: idsList[0].url,
-          ids: idsList
-        });
-      } else if (idsList.length === 1) {
-        episodes.push({
-          name: "notext",
-          slug: "full",
-          id: idsList[0].url
-        });
-      }
-    }
-
-    // 预取失败 → 兜底给两条线路，让 parseDetailResponse 再试
-    if (!episodes.length) {
-      episodes.push({
-        name: "notext",
-        slug: "full",
-        id: embed + lineSep + "line=m3u8",
-        ids: [
-          { name: "notextA", url: embed + lineSep + "line=m3u8" },
-          { name: "notextB", url: embed + lineSep + "line=720p" }
-        ]
-      });
-    }
+    var episodes = [{
+      name: "notext",
+      slug: "full",
+      id: embed + lineSep + "line=m3u8",
+      ids: [
+        { name: "notextA", url: embed + lineSep + "line=m3u8" },
+        { name: "notextB", url: embed + lineSep + "line=720p" }
+      ]
+    }];
 
     var servers = [{ name: "notext", episodes: episodes }];
 
@@ -708,8 +684,15 @@ function parseDetailResponse(html, apiUrl, datasend) {
   try {
     var line = getRequestedLine(apiUrl, datasend);
 
+    // VIDEO flow: apiUrl có thể là TRANG DETAIL (không phải play page). Bóc URL play page
+    // (iframe "playrandom.click/play/index/<slug>" trong trang detail) để fetch/ sniff đúng.
+    var playUrl = String(apiUrl || "");
+    if (playUrl.indexOf("/play/index/") === -1) {
+      try { var _de = parseDetailHtml(html || "").embed; if (_de) playUrl = _de; } catch (e0) {}
+    }
+
     // 重新抓取播放页，保证 m3u8 签名与 UA 一致（helvid 边缘节点校验 UA）
-    var cfg = fetchPlayConfig(apiUrl, html);
+    var cfg = fetchPlayConfig(playUrl, html);
     if (!cfg) throw new Error("No PLAYER_CONFIG");
 
     var streamUrl = "";
@@ -741,6 +724,27 @@ function parseDetailResponse(html, apiUrl, datasend) {
       });
     }
   } catch (e2) {}
+
+  // Không có PLAYER_CONFIG (Cloudflare/JS) → trả TRANG PLAY PAGE (không phải trang detail)
+  // để WebView sniffer qua CF rồi tới playfree.sbs và bắt m3u8.
+  var embedUrl = stripLineParam(playUrl);
+  if (!/^https?:\/\//i.test(embedUrl)) {
+    try { embedUrl = parseDetailHtml(html || "").embed || ""; } catch (e3) { embedUrl = ""; }
+  }
+  if (/^https?:\/\//i.test(embedUrl)) {
+    return JSON.stringify({
+      url: embedUrl,
+      isEmbed: true,
+      mimeType: "text/html",
+      headers: {
+        "Referer": SITE + "/",
+        "Origin": SITE,
+        "User-Agent": UA,
+        "Sniffer": "true"
+      },
+      subtitles: []
+    });
+  }
 
   return JSON.stringify({
     url: "https://vaxplugin.alokillgtv.workers.dev/blankvd.mp4",

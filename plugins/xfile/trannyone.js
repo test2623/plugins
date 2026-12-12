@@ -147,15 +147,20 @@ function parseListResponse(html, $url) {
         var matchList;
         // regexList.exec(html)
         while ((matchList = regexList.exec(html)) !== null) {
-            if (matchList[1] && matchList[1].indexOf("http") > -1) {	
+            if (matchList[1]) {
+                var _id = String(matchList[1]);
+                if (_id.indexOf("http") !== 0) _id = BASEURL + (_id.charAt(0) === "/" ? "" : "/") + _id;
                 var cleanThumb = matchList[3].replace(/&amp;/g, '&');
-                var fullblock = matchList[0].match(/data-src=["']([^"']+)"/i);
+                var fullblock = matchList[0].match(/data-src=["']([^"']+)["']/i);
                 if(fullblock && fullblock[1]){
 cleanThumb = fullblock[1];
                 }
+                if (cleanThumb && cleanThumb.indexOf("http") !== 0) {
+                    cleanThumb = BASEURL + (cleanThumb.charAt(0) === "/" ? "" : "/") + cleanThumb;
+                }
                 
                 items.push({
-                    "id": matchList[1],
+                    "id": _id,
                     "title": matchList[2].trim(),
                     "posterUrl": cleanThumb,
                     "backdropUrl": cleanThumb
@@ -213,21 +218,13 @@ function parseMovieDetail(html,$url) {
     if (rmatch && rmatch[1]) { ldes = rmatch[1]; }
     
     var episodes = [];
-    var mathser = html.match(/videoContainer[^>]+data-low=["']([^"']+)["'][^>]+data-high=["']([^"']+)["']/i)
-    if (mathser && mathser[1]) {
-      episodes.push({
-        id: mathser[1] + "#video.m3u8",
-        name: "Độ Phân Giải Cao",
-        slug: "full"
-      });
-    }
-    if (mathser && mathser[2]) {
-      episodes.push({
-        id: mathser[2] + "#video.m3u8",
-        name: "Độ Phân Giải Thấp",
-        slug: "full"
-      });
-    }
+    // Site mới bỏ data-low/data-high; player dùng API https://api.tranny.one/video/<id>/stream.
+    // Episode id = chính URL trang /view/<id>/ để lúc phát parseDetailResponse gọi API lấy link tươi.
+    episodes.push({
+      id: $url,
+      name: "Xem Ngay",
+      slug: "full"
+    });
     return JSON.stringify({
         id: $url,
         title: lname,
@@ -262,17 +259,41 @@ function parseMovieDetail(html,$url) {
 
 function parseDetailResponse(html, url) {
   try {
-    return JSON.stringify({
-      "url": "",
-      "isEmbed": false,
-      "mimeType": "video/mp4",
-      "headers": {
-        "Referer": BASEURL,
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-      },
-      "subtitles": []
-    });
-    
+    var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+    var src = String(url || "").split("|")[0];
+    var idM = src.match(/\/view\/(\d+)/i) || src.match(/(\d{5,})/) ||
+              String(html || "").match(/data-id=["'](\d+)["']/i);
+    var vid = idM ? idM[1] : "";
+    if (vid) {
+      // API mới của tranny.one trả { high, low } là link MP4 trực tiếp (tươi, có hạn).
+      var api = "https://api.tranny.one/video/" + vid + "/stream";
+      var r = httpRequest(api, { method: "GET", headers: {
+        "User-Agent": UA,
+        "Accept": "application/json, text/plain, */*",
+        "Referer": BASEURL + "/"
+      }});
+      var body = r && r.body ? String(r.body) : "";
+      try {
+        var j = JSON.parse(body);
+        var stream = (j && (j.high || j.low)) ? String(j.high || j.low) : "";
+        if (stream) {
+          return JSON.stringify({
+            url: stream,
+            isEmbed: false,
+            mimeType: "video/mp4",
+            headers: { "Referer": BASEURL + "/", "Origin": BASEURL, "User-Agent": UA },
+            subtitles: []
+          });
+        }
+      } catch (e2) {}
+    }
+    // Fallback: data-low/high kiểu cũ nếu còn.
+    var ml = String(html || "").match(/data-low=["']([^"']+)["'][^>]+data-high=["']([^"']+)["']/i);
+    var old = ml ? (ml[2] || ml[1]) : "";
+    if (old) {
+      return JSON.stringify({ url: old, isEmbed: false, mimeType: "video/mp4", headers: { "Referer": BASEURL + "/", "Origin": BASEURL, "User-Agent": UA }, subtitles: [] });
+    }
+    return JSON.stringify({ "url": "", "isEmbed": false, "mimeType": "video/mp4", "headers": {}, "subtitles": [] });
   } catch (e) {
     return JSON.stringify({ "url": "", "headers": {} });
   }

@@ -6,7 +6,7 @@ function getManifest() {
         "id": "pimpbunny",
         "name": "Pimpbunny [XXX]",
         "description": "XXX hay",
-        "version": "2.7",
+        "version": "2.9",
         "baseUrl": "https://pimpbunny.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/pimpbunny.png",
         "isEnabled": true,
@@ -176,6 +176,49 @@ function getUrlYears() {
 // =============================================================================
 function parseListResponse(html, $url) {
     try {
+        var _src = String(html || "");
+        // Site mới (Astro): card <a class="... b6m-video" href="/videos/<slug>/"> + img src + div title + duration.
+        if (_src.indexOf("b6m-video") !== -1) {
+            var dec = function (s) { return String(s || "").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">"); };
+            var out = [], seen = {}, parts = _src.split("b6m-video");
+            for (var bi = 1; bi < parts.length; bi++) {
+                var blk = parts[bi];
+                var hm = blk.match(/href="([^"]+)"/);
+                if (!hm) continue;
+                var href = hm[1].replace(/&amp;/g, "&");
+                if (href.indexOf("/videos/") === -1) continue;
+                if (!/^https?:\/\//i.test(href)) href = BASEURL + (href.charAt(0) === "/" ? "" : "/") + href;
+                var tm = blk.match(/title="([^"]*)"/);
+                var am = blk.match(/alt="([^"]*)"/);
+                var title = dec(tm ? tm[1] : "");
+                if (!title && am) title = dec(am[1]);
+                // Ảnh có thể lazy-load: ưu tiên data-src/srcset/poster, bỏ placeholder data:.
+                var imgTag = (blk.match(/<img[^>]*>/i) || [""])[0];
+                var thumb = "";
+                var attrList = ["data-src", "data-original", "data-lazy-src", "data-srcset", "srcset", "src", "poster"];
+                for (var ai = 0; ai < attrList.length && !thumb; ai++) {
+                    var arm = imgTag.match(new RegExp(attrList[ai] + "\\s*=\\s*\"([^\"]+)\"", "i"));
+                    if (arm && arm[1]) thumb = arm[1];
+                }
+                if (/,/.test(thumb)) thumb = thumb.split(",")[0].trim().split(/\s+/)[0];
+                if (!thumb) {
+                    var bgm = blk.match(/background-image\s*:\s*url\((['"]?)([^)'"]+)\1\)/i);
+                    if (bgm) thumb = bgm[2];
+                }
+                thumb = String(thumb || "").replace(/&amp;/g, "&").trim();
+                if (/^data:/i.test(thumb)) thumb = "";
+                if (thumb && thumb.indexOf("//") === 0) thumb = "https:" + thumb;
+                if (thumb && !/^https?:\/\//i.test(thumb)) thumb = BASEURL + (thumb.charAt(0) === "/" ? "" : "/") + thumb;
+                var dm = blk.match(/_duration[^>]*>([^<]+)</);
+                var dur = dm ? dm[1].replace(/<[^>]+>/g, "").trim() : "";
+                if (seen[href]) continue;
+                seen[href] = 1;
+                out.push({ id: href, title: title || "Video", posterUrl: thumb, backdropUrl: thumb, quality: "HD", lang: "", episode_current: dur || "Full" });
+            }
+            if (out.length) {
+                return JSON.stringify({ "items": out, "pagination": { "currentPage": 1, "totalPages": 999 } });
+            }
+        }
         if ($url) {
             log("parseListResponse[url]: \n" + $url);
         }
@@ -368,6 +411,30 @@ function parseMovieDetail(html, url) {
         cachedMovieDetailId = id;
         lname = $dataVD.data.video_title || lname;
         limg = $dataVD.data.preview_url || "";
+        // Fallback poster cho site mới (Astro/island): og:image, twitter:image, poster/thumbnail trong JSON, <video poster>.
+        if (!limg) {
+            var og = /<meta[^>]+property=["']og:image["'][^>]*content=["']([^"']+)["']/i.exec(html) ||
+                     /<meta[^>]+content=["']([^"']+)["'][^>]*property=["']og:image["']/i.exec(html);
+            if (og) limg = og[1];
+        }
+        if (!limg) {
+            var tw = /<meta[^>]+name=["']twitter:image["'][^>]*content=["']([^"']+)["']/i.exec(html);
+            if (tw) limg = tw[1];
+        }
+        if (!limg) {
+            var pm = /"(?:poster|thumbnail|preview_url|image)"\s*:\s*"([^"]+)"/i.exec(html);
+            if (pm) limg = pm[1];
+        }
+        if (!limg) {
+            var vp = /<video[^>]+poster=["']([^"']+)["']/i.exec(html);
+            if (vp) limg = vp[1];
+        }
+        if (limg) {
+            limg = String(limg).replace(/\\\//g, "/").replace(/\\u0026/gi, "&").replace(/&amp;/g, "&").trim();
+            if (/^data:/i.test(limg)) limg = "";
+            if (limg && limg.indexOf("//") === 0) limg = "https:" + limg;
+            if (limg && !/^https?:\/\//i.test(limg)) limg = BASEURL + (limg.charAt(0) === "/" ? "" : "/") + limg;
+        }
         ldes = $dataVD.data.video_tags || ldes;
         category = $dataVD.data.video_categories || "";
         var lactor = $dataVD.data.video_models || "";
@@ -459,9 +526,7 @@ function pimpBestMedia(html) {
     s = s.replace(/&quot;/g, '"').replace(/&#34;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
     var cands = [], seen = {};
     function add(raw) {
-        var u = String(raw || "");
-        try { if (typeof decodeKVSUrl === "function") u = decodeKVSUrl(u); } catch (e) {}
-        u = u.replace(/\\\//g, "/").replace(/\\u0026/gi, "&").replace(/&amp;/g, "&");
+        var u = String(raw || "").replace(/\\\//g, "/").replace(/\\u0026/gi, "&").replace(/&amp;/g, "&");
         u = u.replace(/^[\s\S]*?(https?:\/\/)/i, "$1").trim();
         if (!/^https?:\/\//i.test(u)) return;
         if (/\.mp4\.jpg/i.test(u)) return;
@@ -482,7 +547,7 @@ function pimpBestMedia(html) {
 }
 
 function pimpStreamJson(u, referer, cookie) {
-    var h = { "Referer": referer || (BASEURL + "/"), "User-Agent": PIMP_UA };
+    var h = { "Referer": referer || (BASEURL + "/"), "Origin": BASEURL, "User-Agent": PIMP_UA, "Accept": "*/*" };
     if (cookie) h["Cookie"] = cookie;
     return JSON.stringify({
         "url": u,
@@ -508,6 +573,18 @@ function getStreamLink(episodeId, datasend) {
                     // Lấy cookie phiên (kt_acctoken/PHPSESSID) để ExoPlayer gửi kèm — KVS chặn hotlink nếu thiếu.
                     var sc = [];
                     try { sc = (typeof r.setCookies === "string") ? JSON.parse(r.setCookies) : (r.setCookies || []); } catch (e2) { sc = []; }
+                    // Bổ sung Set-Cookie từ headers (nếu setCookies rỗng).
+                    try {
+                        if (r.headers) {
+                            for (var hk in r.headers) {
+                                if (String(hk).toLowerCase() === "set-cookie") {
+                                    var hv = String(r.headers[hk] || "");
+                                    var arr = hv.split(/\n|,(?=\s*[A-Za-z0-9_\-]+\s*=)/);
+                                    for (var ai = 0; ai < arr.length; ai++) if (arr[ai].trim()) sc.push(arr[ai].trim());
+                                }
+                            }
+                        }
+                    } catch (e3) {}
                     var ps = [];
                     for (var ci = 0; ci < sc.length; ci++) {
                         var kv = String(sc[ci]).split(";")[0].trim();

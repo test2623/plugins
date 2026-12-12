@@ -269,11 +269,57 @@ function getLISTmenu() {
 
 // ===== HÀM TẠO URL BEGIN ======
 
+/**
+ * Chuẩn hoá URL/kênh/playlist người dùng nhập (từ app "Thêm Playlist") thành URL
+ * worker. Hỗ trợ link playlist (list=), link kênh /channel/UC..., /@handle, /c/, /user/,
+ * và ID trực tiếp PL.../@handlee/UC...
+ */
+function ytCustomListUrl(raw, filtersJson) {
+    var page = 1;
+    try {
+        if (filtersJson) {
+            var fixed = String(filtersJson)
+                .replace(/([{,])\s*([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+                .replace(/:,/g, ':');
+            var f = JSON.parse(fixed);
+            page = parseInt(f.page, 10) || 1;
+        }
+    } catch (e) {}
+    var s = String(raw || "").trim();
+    if (!s) return "";
+    var listMatch = s.match(/[?&]list=([A-Za-z0-9_-]{6,})/);
+    if (listMatch) {
+        return BASELINK + "/?id=" + encodeURIComponent(listMatch[1]) +
+            "&type=playlist&fetch=all&max_pages=6&page=" + page;
+    }
+    if (/^(PL|UU|OLAK|RD|FL|LL)[A-Za-z0-9_-]{6,}$/.test(s)) {
+        return BASELINK + "/?id=" + encodeURIComponent(s) +
+            "&type=playlist&fetch=all&max_pages=6&page=" + page;
+    }
+    var ch = s.match(/youtube\.com\/(?:channel\/(UC[A-Za-z0-9_-]{10,})|@([A-Za-z0-9_.-]{2,})|c\/([A-Za-z0-9_.-]{2,})|user\/([A-Za-z0-9_.-]{2,}))/i);
+    if (ch) {
+        var cid = ch[1] ? ch[1] : ("@" + (ch[2] || ch[3] || ch[4]));
+        return BASELINK + "/?id=" + encodeURIComponent(cid) + "&page=" + page;
+    }
+    if (/^@[A-Za-z0-9_.-]{2,}$/.test(s)) {
+        return BASELINK + "/?id=" + encodeURIComponent(s) + "&page=" + page;
+    }
+    if (/^UC[A-Za-z0-9_-]{10,}$/.test(s)) {
+        return BASELINK + "/?id=" + encodeURIComponent(s) + "&page=" + page;
+    }
+    return "";
+}
+
 function getUrlList(slug, filtersJson) {
     var paramPage = "page=";
     var charparam = true; // Flag bật/tắt ghép dấu (? hoặc &)
     try {
-        
+        // Playlist/kênh do người dùng tự thêm: app truyền "ytpl:<url chuẩn hoá>".
+        if (slug && String(slug).indexOf("ytpl:") === 0) {
+            var customUrl = ytCustomListUrl(String(slug).substring(5), filtersJson);
+            if (customUrl) return customUrl;
+            return BASELINK + "/?chart=trending&version=1";
+        }
         if (slug && slug.indexOf("http") > -1) {
             var fullUrl = String(slug);
             if (filtersJson) {
@@ -601,8 +647,13 @@ var YTVIP_CLIENTS = [
     }
 ];
 
+var YTVIP_VISITOR = { value: "", ts: 0 };
+var YTVIP_VISIONOS_DOWN_UNTIL = 0;
+
 function ytvipFetchVisitorData(videoId) {
     try {
+        var cachedVisitor = YTVIP_VISITOR.value;
+        if (cachedVisitor && Date.now() - YTVIP_VISITOR.ts < 30 * 60 * 1000) return cachedVisitor;
         var response = ytvipHttp("https://www.youtube.com/watch?v=" + encodeURIComponent(videoId), {
             method: "GET",
             headers: {
@@ -612,7 +663,12 @@ function ytvipFetchVisitorData(videoId) {
         });
         var body = response && response.body ? String(response.body) : "";
         var match = body.match(/"visitorData":"([^"]+)/);
-        return match ? match[1] : "";
+        var v = match ? match[1] : "";
+        if (v) {
+            YTVIP_VISITOR.value = v;
+            YTVIP_VISITOR.ts = Date.now();
+        }
+        return v;
     } catch (e) {
         ytvipLog("visitorData err: " + (e && e.message ? e.message : e));
         return "";
@@ -627,6 +683,8 @@ function ytvipB64Url(str) {
 
 function ytvipViaLocal(playerUrl, headers, body) {
     try {
+        // Native QuickJS không có server vax.local → bỏ qua để khỏi chờ DNS/connect.
+        if (typeof window !== "undefined" && (window.__VAX_LOCAL_OK === false || window.__VAX_WEB_MODE__ === false)) return null;
         if (typeof httpRequest !== "function") return null;
         var payload = {
             url: playerUrl,
@@ -1196,10 +1254,13 @@ function ytvipResolve(videoId) {
     var resolved = null;
 
     // VisionOS + visitorData: ưu tiên nguồn direct chất lượng cao.
-    var visitorData = ytvipFetchVisitorData(videoId);
+    // Nếu VisionOS vừa lỗi (404/timeout), tạm bỏ qua 5 phút để fallback Android nhanh hơn.
+    var visitorData = "";
+    if (Date.now() >= YTVIP_VISIONOS_DOWN_UNTIL) visitorData = ytvipFetchVisitorData(videoId);
     if (visitorData) {
         var visionData = ytvipPlayer(YTVIP_VISIONOS, videoId, visitorData);
         var visionStream = visionData && visionData.streamingData ? visionData.streamingData : null;
+        if (!visionData) YTVIP_VISIONOS_DOWN_UNTIL = Date.now() + 5 * 60 * 1000;
 
         if (visionStream) {
             if (visionStream.hlsManifestUrl) {
@@ -1253,12 +1314,11 @@ function ytvipResolve(videoId) {
         }
     }
 
-    // Fallback cuối cho video bị khóa khu vực hoặc yêu cầu đăng nhập.
+    // KHÔNG fallback sang embed nữa: video khoá vùng/riêng tư/đã xoá thì iframe cũng
+    // không phát được. Trả null để app báo lỗi + tự chuyển video kế (1 lần).
     if (!resolved) {
-        resolved = ytvipEmbedSpec(videoId);
-        resolved.sniffer = true;
-        resolved.kind = "embed";
-        ytvipLog("resolve " + videoId + " fallback embed");
+        ytvipLog("resolve " + videoId + " FAILED (không có link trực tiếp)");
+        return null;
     }
 
     YTVIP_CACHE[videoId] = { ts: now, stream: resolved };
@@ -1303,7 +1363,8 @@ function ytvipEmbedSpec(videoId) {
         headers: {
             "User-Agent": YTVIP_CLIENTS[0].ua,
             "Referer": "https://www.youtube.com/",
-            "Origin": "https://www.youtube.com"
+            "Origin": "https://www.youtube.com",
+            "No-Sniff": "1"
         },
         subtitles: []
     };
@@ -1482,15 +1543,16 @@ function parseListResponse(html, url) {
                 var playlistId = item.playlistId || item.id;
                 if (!playlistId) return;
                 id = "/?id=" + encodeURIComponent(playlistId) + "&type=playlist";
-                episodeCurrent = item.itemCount ? (item.itemCount + " video") : "Playlist";
+                episodeCurrent = "Playlist"; // itemCount của YouTube không khớp số video thực tế app tải được
             } else {
                 var videoId = ytvipVideoId(item.videoId || item.id || "");
                 if (!videoId) {
                     if (item.url) id = item.url;
                     else return;
                 } else {
-                    id = "https://www.youtube.com/oembed?format=json&videoId=" + videoId +
-                        "&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + videoId);
+                    // Dùng id nội bộ thay vì URL oembed (JSON): tránh app mở WebView hiện JSON
+                    // và tránh bị coi là embed. getStreamLink/getUrlDetail hiểu "ytvip:video:".
+                    id = "ytvip:video:" + videoId;
                     YTVIP_META[videoId] = {
                         title: item.title || "",
                         poster: poster,
@@ -1682,11 +1744,14 @@ function getStreamLink(episodeId, datasend) {
         var videoId = ytvipVideoId(episodeId);
         if (!videoId) return "";
         var stream = ytvipResolve(videoId);
-        if (!stream || !stream.url) return "";
+        if (!stream || !stream.url) {
+            // Trả JSON rỗng (không phải "") để app dùng thẳng kết quả lỗi, khỏi fetch trang chi tiết.
+            return JSON.stringify({ url: "", mimeType: "", isEmbed: false, headers: {}, subtitles: [] });
+        }
         return JSON.stringify({
             url: stream.url,
             mimeType: stream.mimeType !== undefined ? stream.mimeType : "video/mp4",
-            isEmbed: false,
+            isEmbed: stream.isEmbed === true,
             sniffer: stream.sniffer !== false,
             backgroundWebView: stream.backgroundWebView === true,
             headers: stream.headers || {},
@@ -1777,6 +1842,11 @@ function getUrlDetail(slug, datasend) {
     try {
         if (!slug) return "";
         slug = String(slug);
+        // Playlist/kênh tự thêm: trả URL worker để app fetch + parseMovieDetail/parseDetailResponse.
+        if (slug.indexOf("ytpl:") === 0) {
+            var cu = ytCustomListUrl(slug.substring(5), "{\"page\":1}");
+            if (cu) return cu;
+        }
         if (slug.indexOf("ytvip:pl:") === 0) {
             var plId = slug.substring("ytvip:pl:".length);
             return BASEURL + "/?id=" + encodeURIComponent(plId) + "&type=playlist&fetch=all&max_pages=6&page=1";

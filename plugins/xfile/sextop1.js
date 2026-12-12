@@ -6,7 +6,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "sextop1",
         "name": "Sextop1",
-        "version": "1.2.4",
+        "version": "1.2.5",
         "baseUrl": "https://vnsextop1.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/sextop1.png",
         "isEnabled": true,
@@ -158,7 +158,7 @@ function parseListResponse(html) {
 
             if (!moviesMap[slug]) {
                 moviesMap[slug] = {
-                    id: slug,
+                    id: getUrlDetail(slug),
                     title: rawTitle || "Phim không tiêu đề",
                     posterUrl: thumb,
                     backdropUrl: thumb,

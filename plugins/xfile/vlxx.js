@@ -11,12 +11,12 @@ function getManifest() {
     return JSON.stringify({
         "id": "vlxx",
         "name": "VLXX",
-        "version": "1.0.8",
+        "version": "1.0.9",
         "baseUrl": "https://vlxx.net",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/vlxx.png",
         "isEnabled": true,
         "isAdult": true,
-        "type": "MOVIE",
+        "type": "VIDEO",
         "playerType": "exoplayer",
         "layoutType": "HORIZONTAL"
     });
@@ -305,6 +305,65 @@ function parseMovieDetail(html) {
 // =============================================================================
 // STREAM RESOLUTION (3-step: detail page → AJAX POST → embed page)
 // =============================================================================
+
+// Fetch chịu được cả 2 kiểu httpRequest: gomhet (object {method,headers,body}) → {body},
+// và vaxplayer legacy (4 tham số) → string.
+function _vxFetch(url, method, headers, body) {
+    method = method || "GET";
+    var r;
+    try { r = httpRequest(url, { method: method, headers: headers || {}, body: body }); } catch (e) { r = null; }
+    if (typeof r === "string") return r;
+    if (r && typeof r === "object") {
+        if (typeof r.body === "string") return r.body;
+        if (r.data != null) return String(r.data);
+    }
+    try {
+        var r2 = httpRequest(url, method, headers || {}, body || "");
+        if (typeof r2 === "string") return r2;
+        if (r2 && typeof r2.body === "string") return r2.body;
+    } catch (e) {}
+    return "";
+}
+
+// VIDEO flow: nhấn là xem ngay → tự resolve detail → POST ajax.php → iframe play.vlstream.
+// Tự POST để KHÔNG phụ thuộc proxyFetchPost/vax.local (vaxplayer không có) → chạy cả 2 máy.
+function getStreamLink(episodeId, datasend) {
+    try {
+        var pageUrl = getUrlDetail(String(episodeId || "").split("#")[0]);
+        if (!pageUrl) return "";
+        var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+        var html = _vxFetch(pageUrl, "GET", { "User-Agent": UA, "Referer": BASEURL + "/", "Accept": "text/html,application/xhtml+xml,*/*" });
+        var dataId = (String(html).match(/data-id=["'](\d+)["']/i) || [])[1] || "";
+        if (!dataId) { var um = pageUrl.match(/\/(\d+)\/?$/); if (um) dataId = um[1]; }
+        if (!dataId) return "";
+        var deviceType = (String(html).match(/deviceType\s*=\s*['"](\w+)['"]/i) || [])[1] || "mobile";
+        var vlxxServer = (deviceType === "desktop") ? "1" : "2";
+        var serverId = "1";
+        var sm = (String(datasend || "") + " " + String(episodeId || "")).match(/#s(\d+)/);
+        if (sm) serverId = sm[1];
+        var postBody = "vlxx_server=" + vlxxServer + "&id=" + dataId + "&server=" + serverId;
+        var ajax = _vxFetch(BASEURL + "/ajax.php", "POST", {
+            "User-Agent": UA, "Referer": pageUrl, "Origin": BASEURL,
+            "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+            "X-Requested-With": "XMLHttpRequest"
+        }, postBody);
+        var iframe = "";
+        try { var j = JSON.parse(ajax); if (j && j.player) { var m = j.player.match(/src=["']([^"']+)["']/i); if (m) iframe = m[1]; } } catch (e) {}
+        if (!iframe) { var c = String(ajax).replace(/\\\//g, "/"); var m2 = c.match(/src=(?:\\\\)?["'](https?:\/\/[^"'\\]+)/i); if (m2) iframe = m2[1]; }
+        if (iframe) {
+            try { console.log("[vlxx] getStreamLink embed=" + iframe); } catch (e) {}
+            return JSON.stringify({ url: iframe, isEmbed: true, headers: { "Referer": BASEURL, "Custom-Js": "window.__VAX_VLXX_EMBED__=1;" }, subtitles: [] });
+        }
+        // POST không chạy được → trả AJAX-POST embed để app tự POST (gomhet).
+        return JSON.stringify({
+            url: BASEURL + "/ajax.php",
+            isEmbed: true,
+            postBody: postBody,
+            datasend: "vlxx-server-" + serverId,
+            headers: { "Referer": pageUrl, "Origin": BASEURL, "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" }
+        });
+    } catch (e) { return ""; }
+}
 
 // parseDetailResponse: Nhận HTML tĩnh từ detail page
 // Trích data-id + server number → trả AJAX POST config cho App

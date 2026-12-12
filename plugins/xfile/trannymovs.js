@@ -225,7 +225,7 @@ function parseMovieDetail(html,$url) {
     var $linkURL = html.match(/video_url[^"']+'([^"']+)'/i);
     if ($linkURL && $linkURL[1]) {
       $stream = $linkURL[1];
-      epi.push({ id: $stream + "#video.m3u8", name: "Xem Ngay", slug: "full" });
+      epi.push({ id: $stream, name: "Xem Ngay", slug: "full" });
     }
 
     return JSON.stringify({
@@ -257,17 +257,30 @@ function parseMovieDetail(html,$url) {
 
 function parseDetailResponse(html, url) {
     try {
+        // 1) Episode id thường CHÍNH LÀ link media (get_file mp4) + marker #video.m3u8.
+        var src = String(url || "").split("|")[0];
+        var direct = src.replace(/#.*$/, "");
+        if (!/^https?:\/\//i.test(direct) || !/\.(mp4|m3u8)(\/|\?|#|$)/i.test(direct)) {
+            // 2) Fallback: bóc video_url trong HTML (KVS flashvars).
+            var m = String(html || "").match(/video_url[^"']+["']([^"']+)["']/i)
+                 || String(html || "").match(/(https?:\/\/[^"\s']+\/get_file\/[^"\s']+)/i);
+            direct = (m && m[1]) ? m[1].replace(/&amp;/g, "&") : "";
+        }
+        if (!direct) {
+            return JSON.stringify({ url: "", isEmbed: false, mimeType: "video/mp4", headers: {}, subtitles: [] });
+        }
+        var hls = /\.m3u8(\/|\?|#|$)/i.test(direct);
         return JSON.stringify({
-          "url":"",
-          "isEmbed": false,
-          "mimeType": "video/mp4",
-          "headers": {
-            "Referer": BASEURL,
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-          },
-          "subtitles": []
+            url: direct,
+            isEmbed: false,
+            mimeType: hls ? "application/x-mpegURL" : "video/mp4",
+            headers: {
+                "Referer": BASEURL + "/",
+                "Origin": BASEURL,
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            },
+            subtitles: []
         });
-        
     } catch (e) {
         return JSON.stringify({ "url": "", "headers": {} });
     }

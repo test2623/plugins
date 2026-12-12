@@ -279,20 +279,28 @@ function parseMovieDetail(html) {
 
 function parseDetailResponse(html, url) {
     try {
-        var streamUrl = "";
-        var rmatch = html.match(/rel="preload"\shref="([\s\S]*?m3u8)"/i);
-        if (rmatch && rmatch[1]) { streamUrl = rmatch[1]; }
-        
-        var customJs = textJS(html, url);
-
+        var page = String(html || "");
+        // Ưu tiên MP4 H.264 trong <video> (m3u8 preload của xhcdn là AV1 → nhiều máy không giải mã).
+        var m = page.match(/<video[^>]+src=["']([^"']+)["']/i)
+             || page.match(/rel="preload"\s+href="([^"]+\.m3u8[^"]*)"/i)
+             || page.match(/(https?:\/\/[^"'\s]+\.(?:mp4|m3u8)[^"'\s]*)/i);
+        var stream = (m && m[1]) ? String(m[1]).replace(/&amp;/g, "&") : "";
+        if (!stream) {
+            var u = String(url || "").split("|")[0].replace(/#.*$/, "");
+            if (/^https?:\/\//i.test(u) && /\.(mp4|m3u8)(\/|\?|#|$)/i.test(u)) stream = u;
+        }
+        if (!stream) return JSON.stringify({ "url": "", "headers": {} });
+        var hls = /\.m3u8(\/|\?|#|$)/i.test(stream);
         return JSON.stringify({
-            url: streamUrl,
+            url: stream,
+            isEmbed: false,
+            mimeType: hls ? "application/x-mpegURL" : "video/mp4",
             headers: {
-                "Referer": BASEURL,
+                "Referer": BASEURL + "/",
                 "Origin": BASEURL,
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                "Custom-Js": customJs.trim()
-            }
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            },
+            subtitles: []
         });
     } catch (error) {
         return JSON.stringify({ url: "", headers: {} });

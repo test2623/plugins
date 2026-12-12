@@ -13,7 +13,7 @@ var idxoilac2 = "xoilac2";
 var idpitsport = "pitsport";
 var GAVANG_BASE = "https://gavangtvvj.com";
 var GAVANG_FALLBACK_BASE = "https://gavangtvvj.com";
-var PHALANG_BASE = "https://phalang1.tv";
+var PHALANG_BASE = "https://phalang5.tv";
 var CHUOICHIEN_BASE = "https://chuoichientv.me";
 var CHUOICHIEN_PLAYER_BASE = "https://fhd-01.cctvsignal.xyz";
 var COLATV_BASE = "https://colatv55.live";
@@ -61,6 +61,14 @@ var STREAMFREE_SPORTS = {
     combat: "Võ thuật", baseball: "Bóng chày", football: "Bóng bầu dục",
     racing: "Đua xe", tennis: "Tennis", cricket: "Cricket"
 };
+function safeDomain(value, fallback) {
+    var u = String(value || "").trim().replace(/\/+$/, "");
+    if (!/^https?:\/\//i.test(u)) return fallback;
+    if (/^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?::|\/|$)/i.test(u)) return fallback;
+    if (/\.mobile(?:$|[/:])/i.test(u)) return fallback;
+    if (/^https?:\/\/(?:phalang4\.tv|xoilac-live\.space)(?:$|[/:])/i.test(u)) return fallback;
+    return u;
+}
 var NEWDOMAIN = true;
 if (NEWDOMAIN && typeof httpRequest === "function") {
     try {
@@ -71,57 +79,48 @@ if (NEWDOMAIN && typeof httpRequest === "function") {
         if (_dr && _dr.isSuccessful) {
             var _dj = JSON.parse(_dr.body);
             if (_dj[idgavang1] && _dj[idgavang1].new) {
-                var _gvNew = String(_dj[idgavang1].new).replace(/\/+$/, "");
-                if (_gvNew.indexOf(".mobile") < 0) GAVANG_BASE = _gvNew;
+                GAVANG_BASE = safeDomain(_dj[idgavang1].new, GAVANG_FALLBACK_BASE);
             }
-            if (_dj[idphalang1] && _dj[idphalang1].new) PHALANG_BASE = String(_dj[idphalang1].new).replace(/\/+$/, "");
-            if (_dj[idchuoichientv] && _dj[idchuoichientv].new) CHUOICHIEN_BASE = String(_dj[idchuoichientv].new).replace(/\/+$/, "");
+            if (_dj[idphalang1] && _dj[idphalang1].new) PHALANG_BASE = safeDomain(_dj[idphalang1].new, "https://phalang5.tv");
+            if (_dj[idchuoichientv] && _dj[idchuoichientv].new) CHUOICHIEN_BASE = safeDomain(_dj[idchuoichientv].new, CHUOICHIEN_BASE);
             if (_dj[idcolatv1] && _dj[idcolatv1].new) {
-                COLATV_BASE = String(_dj[idcolatv1].new).replace(/\/+$/, "");
-                COLATV_LOGO = COLATV_LOGO
+                COLATV_BASE = safeDomain(_dj[idcolatv1].new, COLATV_BASE);
             }
             if (_dj[ids8tv1] && _dj[ids8tv1].new) {
-                S8TV_BASE = String(_dj[ids8tv1].new).replace(/\/+$/, "");
-                S8TV_LOGO = S8TV_LOGO
+                S8TV_BASE = safeDomain(_dj[ids8tv1].new, S8TV_BASE);
             }
             if (_dj[idsaoketv] && _dj[idsaoketv].new) {
-                SAOKETV_BASE = String(_dj[idsaoketv].new).replace(/\/+$/, "");
-                SAOKETV_LOGO = SAOKETV_LOGO
+                SAOKETV_BASE = safeDomain(_dj[idsaoketv].new, SAOKETV_BASE);
             }
             if (_dj[idsaoketv] && _dj[idsaoketv].live) {
-                SAOKETV_LIVE_BASE = String(_dj[idsaoketv].live).replace(/\/+$/, "");
+                SAOKETV_LIVE_BASE = safeDomain(_dj[idsaoketv].live, SAOKETV_LIVE_BASE);
             }
             if (_dj[idgiovang1] && _dj[idgiovang1].new) {
-                GIOVANG_BASE = String(_dj[idgiovang1].new).replace(/\/+$/, "");
-                GIOVANG_LOGO =  GIOVANG_LOGO
+                GIOVANG_BASE = safeDomain(_dj[idgiovang1].new, GIOVANG_BASE);
             }
             if (_dj[idkhoga1] && _dj[idkhoga1].new) {
-                KHOGA_BASE = String(_dj[idkhoga1].new).replace(/\/+$/, "");
+                KHOGA_BASE = safeDomain(_dj[idkhoga1].new, "https://khoga1.live");
                 KHOGA_API = KHOGA_BASE + "/api";
-                KHOGA_LOGO = KHOGA_LOGO
             }
             if (_dj[idsutbongtv] && _dj[idsutbongtv].new) {
-                SUTBONG_BASE = String(_dj[idsutbongtv].new).replace(/\/+$/, "");
-                SUTBONG_LOGO =  SUTBONG_LOGO
+                SUTBONG_BASE = safeDomain(_dj[idsutbongtv].new, SUTBONG_BASE);
             }
             if (_dj[idvuasanco] && _dj[idvuasanco].new) {
-                VUASANCO_BASE = String(_dj[idvuasanco].new).replace(/\/+$/, "");
+                VUASANCO_BASE = safeDomain(_dj[idvuasanco].new, VUASANCO_BASE);
                 VUASANCO_API = VUASANCO_BASE + "/api/proxy";
-                VUASANCO_LOGO = VUASANCO_LOGO
             }
             if (_dj[idxoilac1] && _dj[idxoilac1].new) {
-                XOILAC_BASE = String(_dj[idxoilac1].new).replace(/\/+$/, "");
+                XOILAC_BASE = safeDomain(_dj[idxoilac1].new, XOILAC_BASE);
                 XOILAC_API = XOILAC_BASE + "/wp-json/ba/v1";
-                XOILAC_LOGO = XOILAC_LOGO
             }
             if (_dj[idxoilac2] && _dj[idxoilac2].new) {
-                XOILAC2_BASE = String(_dj[idxoilac2].new).replace(/\/+$/, "");
+                XOILAC2_BASE = safeDomain(_dj[idxoilac2].new, XOILAC2_BASE);
             }
             if (_dj[idxoilac2] && _dj[idxoilac2].site) {
                 XOILAC2_SITE = String(_dj[idxoilac2].site);
             }
             if (_dj[idpitsport] && _dj[idpitsport].new) {
-                PITSPORT_BASE = String(_dj[idpitsport].new).replace(/\/+$/, "");
+                PITSPORT_BASE = safeDomain(_dj[idpitsport].new, PITSPORT_BASE);
                 PITSPORT_API = PITSPORT_BASE + "/api/v1";
             }
         }
@@ -157,7 +156,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "vaxlive",
         "name": "VAX LIVE",
-        "version": "1.16.1",
+        "version": "1.16.2",
         "author": "alokillgtv",
         "info": "Xem trực tiếp bóng đá, bóng rổ, tennis, bóng chuyền từ Gà Vàng TV, Phá Làng TV, Chuối Chiên TV, Cola TV, S8TV, SaokeTV, Giovang, Khô Gà TV, Sút Bóng TV, VuaSanCo, Xoilac, Xoilac86, PitSport (LIVE NOW & UPCOMING LIVE); StreamFree; các kênh thể thao quốc tế (Bóng đá, Bóng rổ, F1, MotoGP, UFC/Võ thuật, Đánh Golf, Tennis, Bóng bầu dục, Billiards/Poker...) và xem lại FullRaces, FullMatchSports.\nTự gộp các trận trùng tên thành nhiều server con, phản hồi nhanh không treo máy và tự xoay server khi lỗi.",
         "baseUrl": GAVANG_BASE,
@@ -181,8 +180,7 @@ function getHomeSections() {
         { slug: "tennis", title: "Tennis", type: "Horizontal" },
         { slug: "volleyball", title: "Bóng chuyền", type: "Horizontal" },
         { slug: "pitsport", title: "PitSport", type: "Horizontal" },
-        { slug: "strmfree", title: "StreamFree", type: "Horizontal" },
-        { slug: "motomundo", title: "MotoMundo • MotoGP LIVE", type: "Horizontal" }
+        { slug: "strmfree-all", title: "StreamFree • Tất cả", type: "Horizontal" }
     ]);
 }
 
@@ -194,8 +192,7 @@ function getPrimaryCategories() {
         { name: "Tennis", slug: "tennis" },
         { name: "Bóng chuyền", slug: "volleyball" },
         { name: "PitSport", slug: "pitsport" },
-        { name: "StreamFree", slug: "strmfree" },
-        { name: "MotoMundo • MotoGP LIVE", slug: "motomundo" }
+        { name: "StreamFree", slug: "strmfree-all" }
     ]);
 }
 
@@ -259,7 +256,7 @@ function getUrlList(slug, filtersJson) {
         if (f && typeof f === "object") {
             page = parseInt(f.page, 10) || page || 1;
             var fc = extractCategorySlug(f.category) || extractCategorySlug(f.categories) || extractCategorySlug(f.cate) || extractCategorySlug(f.folder) || extractCategorySlug(f.subCategory) || extractCategorySlug(f.slug) || extractCategorySlug(f.id) || extractCategorySlug(f.vx_slug);
-            if (fc && (!s || s === "football" || s === "basketball" || s === "tennis" || s === "volleyball" || s === "pitsport" || s === "pitsport-root" || s === "strmfree" || s === "strmfree-live" || s === "gavang-root" || s === "phalang-root" || s === "cola-root" || s === "s8tv-root" || s === "saoketv-root")) {
+            if (fc && (!s || s === "football" || s === "basketball" || s === "tennis" || s === "volleyball" || s === "pitsport" || s === "pitsport-root" || s === "strmfree" || s === "strmfree-football" || s === "strmfree-live" || s === "strmfree-all" || s === "gavang-root" || s === "phalang-root" || s === "cola-root" || s === "s8tv-root" || s === "saoketv-root")) {
                 s = fc;
             }
             if (!s && f.datasend) {
@@ -280,11 +277,9 @@ function getUrlList(slug, filtersJson) {
         outUrl = LIVE_WORKER + "/live?limit=60&v=3&t=" + Date.now();
     } else if (s === "football" || s === "basketball" || s === "tennis" || s === "volleyball" || s === "pitsport" || s === "pitsport-root" || s === "cola-root" || s === "s8tv-root" || s === "saoketv-root" || s === "gavang-root" || s === "phalang-root") {
         outUrl = GAVANG_BASE + "/robots.txt?vx_slug=" + encodeURIComponent(s) + "&page=1";
-    } else if (s === "motomundo") {
-        outUrl = MOTOMUNDO_PAGE + "?vx_slug=motomundo&page=" + page;
     } else if (s === "pitsport-live" || s === "pitsport-upcoming") {
         outUrl = PITSPORT_API + "/live-now?vx_slug=" + encodeURIComponent(s) + "&page=" + page + "&t=" + Date.now();
-    } else if (s === "strmfree" || s === "strmfree-live" || s === "strmfree-all") {
+    } else if (s === "strmfree" || s === "strmfree-football" || s === "strmfree-live" || s === "strmfree-all") {
         outUrl = strmfreeHost() + "/streams?vx_slug=" + encodeURIComponent(s) + "&page=" + page;
     } else {
         var data = "vx_slug=" + encodeURIComponent(s) + "&page=" + page;
@@ -368,7 +363,6 @@ function parseListResponseAll(html, apiUrl, datasend) {
 
     if (slug === "no-search") return emptyList();
     if (slug === "live-now") return parseD1List(html, apiUrl);
-    if (slug === "motomundo") return motomundoList();
     if (slug === "cola-root") return staticColaFolders();
     if (slug === "s8tv-root") return staticS8tvFolders();
     if (slug === "saoketv-root") return staticSaoketvFolders();
@@ -379,7 +373,8 @@ function parseListResponseAll(html, apiUrl, datasend) {
     if (slug === "pitsport" || slug === "pitsport-root") return staticFolders("pitsport");
     if (slug === "pitsport-live") return parsePitsportList(html, "live", page, "PitSport • LIVE NOW");
     if (slug === "pitsport-upcoming") return parsePitsportList(html, "upcoming", page, "PitSport • UPCOMING LIVE");
-    if (slug === "strmfree" || slug === "strmfree-root") return staticFolders("strmfree");
+    if (slug === "strmfree" || slug === "strmfree-root") return parseStrmfreeList(html, "all", page, "StreamFree • Tất cả");
+    if (slug === "strmfree-football") return parseStrmfreeList(html, "football", page, "StreamFree • Bóng đá");
     if (slug === "strmfree-live") return parseStrmfreeList(html, "live", page, "StreamFree • LIVE");
     if (slug === "strmfree-all") return parseStrmfreeList(html, "all", page, "StreamFree • Tất cả");
     if (slug === "gavang-root") return staticFolders("football");
@@ -530,7 +525,6 @@ function parseDetailResponse(html, apiUrl, datasend) {
     if (p && p.kind === "xoilac2") return playXoilac2(p, n);
     if (p && p.kind === "pitsport") return playPitsport(p, n);
     if (p && p.kind === "strmfree") return playStrmfree(p, n);
-    if (p && p.kind === "motomundo") return playMotomundo(p, n);
     if (p && p.kind === "fullraces") return playFullraces(p, n);
     if (p && p.kind === "fullmatch") return playFullmatch(p, n);
     if (p && (p.kind === "d1" || isArray(p.streams))) return playD1(p, n);
@@ -582,8 +576,6 @@ function staticFolders(slug) {
         items.push(lazy("khoga-football", "Khô Gà TV • Bóng đá", "Bóng đá", KHOGA_LOGO));
         items.push(lazy("sutbong-football", "Sút Bóng TV • Bóng đá", "Bóng đá", SUTBONG_LOGO));
         items.push(lazy("vuasanco-football", "VuaSanCo • Bóng đá", "Bóng đá", VUASANCO_LOGO));
-        items.push(lazy("xoilac1-football", "Xoilac • Bóng đá", "Bóng đá", XOILAC_LOGO));
-        items.push(lazy("xoilac2-football", "Xoilac86 • Bóng đá", "Bóng đá", XOILAC2_LOGO));
     } else if (slug === "basketball") {
         items.push(lazy("gavang-basketball", "Gà Vàng TV • Bóng rổ", "Bóng rổ", GAVANG_LOGO));
         items.push(lazy("phalang-basketball", "Phá Làng TV • Bóng rổ", "Bóng rổ", PHALANG_LOGO));
@@ -608,6 +600,9 @@ function staticFolders(slug) {
         psUpcoming.description = "Lịch trực tiếp các trận sắp phát trên PitSport";
         items.push(psUpcoming);
     } else if (slug === "strmfree") {
+        var sfFootball = lazy("strmfree-football", "StreamFree • Bóng đá", "Bóng đá", STREAMFREE_LOGO);
+        sfFootball.description = "Toàn bộ trận bóng đá đang và sắp phát trên StreamFree";
+        items.push(sfFootball);
         var sfLive = lazy("strmfree-live", "StreamFree • LIVE", "Đang phát", STREAMFREE_LOGO);
         sfLive.description = "Trực tiếp NBA, NFL, UFC, bóng đá, F1... đang phát";
         items.push(sfLive);
@@ -1292,6 +1287,7 @@ function parseS8tvList(html, page, folderTitle) {
         var live = f.time_type === "truc_tiep" || (start > 0 && now >= start && now - start < 14400);
         if (!live) continue;
         var streams = s8tvFixtureStreams(f);
+        if (!streams.length) continue;
         var streamKey = "";
         var raw = isArray(f.streams) ? f.streams : (isArray(f.OBS_stream_key) ? f.OBS_stream_key : []);
         for (var k = 0; k < raw.length; k++) {
@@ -3052,13 +3048,20 @@ function parseStrmfreeList(html, mode, page, folderTitle) {
     }
     var all = strmfreeCollectItems(root);
     var wantLive = (mode === "live");
+    var wantSport = mode === "football" ? "soccer" : "";
     var rows = [];
     for (var i = 0; i < all.length; i++) {
         var it = all[i];
+        if (wantSport && String(it.category || "").toLowerCase() !== wantSport) continue;
         var live = strmfreeLive(it.timestamp);
         if (wantLive && !live) continue;
         rows.push(it);
     }
+    rows.sort(function (a, b) {
+        var la = strmfreeLive(a.timestamp) ? 0 : 1;
+        var lb = strmfreeLive(b.timestamp) ? 0 : 1;
+        return (la - lb) || ((Number(a.timestamp) || 0) - (Number(b.timestamp) || 0));
+    });
     /* Dựng item thô (giống pitsport) để buildFolderDetail -> buildEpisode
        tạo server play payload cho từng trận. */
     var baseItems = [];
@@ -3088,7 +3091,7 @@ function parseStrmfreeList(html, mode, page, folderTitle) {
     var base = {
         kind: "folder",
         source: "strmfree",
-        sport: "multi",
+        sport: wantSport || "multi",
         title: folderTitle || (wantLive ? "StreamFree • LIVE" : "StreamFree"),
         logo: STREAMFREE_LOGO,
         items: baseItems
@@ -3465,7 +3468,9 @@ function pitsportWatchStream(embedUrl) {
         });
         if (res && res.isSuccessful && res.body) {
             var j = safeJson(res.body, null);
-            var hls = j && j.url ? String(j.url).trim() : "";
+            var jd = j && j.data ? j.data : j;
+            var hls = (j && j.url) || (jd && jd.url) || (j && j.hls) || (jd && jd.hls) || (j && j.link) || (jd && jd.link) || "";
+            hls = String(hls || "").trim();
             if (/^https?:\/\//i.test(hls)) {
                 return {
                     url: hls,
@@ -3481,17 +3486,23 @@ function pitsportWatchStream(embedUrl) {
 function pitsportCollectEmbedUrls(data, out) {
     if (!data || typeof data !== "object") return;
     var d = data.data ? data.data : data;
-    if (d.video && d.video.embedUrl) {
-        var v0 = String(d.video.embedUrl).trim();
-        if (v0 && out.indexOf(v0) < 0) out.push(v0);
+    function add(v) {
+        v = String(v || "").trim();
+        if (v && out.indexOf(v) < 0) out.push(v);
+    }
+    function collectVideo(v) {
+        if (!v || typeof v !== "object") return;
+        add(v.embedUrl || v.embed || v.url || v.hls || v.link);
+    }
+    if (isArray(d.video)) {
+        for (var vv = 0; vv < d.video.length; vv++) collectVideo(d.video[vv]);
+    } else {
+        collectVideo(d.video);
     }
     if (isArray(d.videos)) {
-        for (var i = 0; i < d.videos.length; i++) {
-            var vi = d.videos[i];
-            var vu = vi && vi.embedUrl ? String(vi.embedUrl).trim() : "";
-            if (vu && out.indexOf(vu) < 0) out.push(vu);
-        }
+        for (var i = 0; i < d.videos.length; i++) collectVideo(d.videos[i]);
     }
+    if (d.program && typeof d.program === "object") collectVideo(d.program.video);
 }
 
 function pitsportResolveStreams(programId, pageUrl) {
@@ -5092,7 +5103,80 @@ function gavangCandidates(html) {
         var re3 = /https?:\\?\/\\?\/[^"'\s<>]+?\.m3u8(?:\?[^"'\s<>]*)?/gi;
         while ((m = re3.exec(html)) !== null) add(m[0].replace(/\\\//g, "/"));
     }
+    var runtime = gavangRuntimeCandidates(html);
+    for (var r = 0; r < runtime.length; r++) add(runtime[r]);
     return out.slice(0, 12);
+}
+
+function gavangCfg(html) {
+    var s = String(html || "");
+    var key = "cfg=";
+    var i = s.indexOf(key);
+    if (i < 0) return null;
+    i += key.length;
+    var start = i, depth = 0, quote = false, esc = false;
+    for (; i < s.length; i++) {
+        var c = s.charAt(i);
+        if (quote) {
+            if (esc) esc = false;
+            else if (c === "\\") esc = true;
+            else if (c === '"') quote = false;
+            continue;
+        }
+        if (c === '"') quote = true;
+        else if (c === "{") depth++;
+        else if (c === "}") {
+            depth--;
+            if (depth === 0) break;
+        }
+    }
+    if (depth !== 0) return null;
+    return safeJson(s.slice(start, i + 1), null);
+}
+
+function gavangRuntimeCandidates(html) {
+    var cfg = gavangCfg(html);
+    if (!cfg || !cfg.api || !cfg.match || typeof httpRequest !== "function") return [];
+    var origin = String(cfg.o || cfg.player || "https://gavangtv.page").replace(/\/+$/, "");
+    var api = String(cfg.api).replace(/\/+$/, "") + "/v2/match-streams?match=" +
+        encodeURIComponent(String(cfg.match)) + "&sport=" +
+        encodeURIComponent(String(cfg.sport || "football")) + "&b=" +
+        encodeURIComponent(String(cfg.b || ""));
+    var json = null;
+    try {
+        var res = httpRequest(api, {
+            method: "GET",
+            headers: {
+                "Accept": "application/json",
+                "Origin": origin,
+                "Referer": origin + "/",
+                "User-Agent": UA
+            },
+            timeout: 6000
+        });
+        if (res && res.isSuccessful && res.body) json = safeJson(res.body, null);
+    } catch (e) {}
+    var sources = json && isArray(json.sources) ? json.sources : [];
+    var hosts = isArray(cfg.hosts) ? cfg.hosts : [];
+    var out = [];
+    for (var i = 0; i < sources.length; i++) {
+        var src = sources[i] || {};
+        var direct = normalizeLink(decodeEntities(String(src.hls || "")).replace(/\\\//g, "/"));
+        if (/^https?:\/\//i.test(direct) && out.indexOf(direct) < 0) out.push(direct);
+        var id = String(src.streamId || "").trim();
+        if (!id) continue;
+        var suffix = String(src.suffix || "");
+        for (var h = 0; h < hosts.length; h++) {
+            var row = hosts[h] || {};
+            var host = String(row.host || "").trim();
+            if (!host) continue;
+            var path = String(row.path || "/live").replace(/\/+$/, "");
+            var sfx = suffix || String(row.renditionSuffix || "");
+            var url = "https://" + host + path + "/" + id + sfx + ".m3u8";
+            if (out.indexOf(url) < 0) out.push(url);
+        }
+    }
+    return out;
 }
 
 function probeCached(key, candidates, referer) {

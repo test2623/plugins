@@ -7,7 +7,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "bluphim",
         "name": "Blu Phim [MOVIE]",
-        "version": "1.0.2",
+        "version": "1.0.3",
         "info": "Xem phim trực tuyến chất lượng cao từ nguồn bluphim.",
         "BASEURL": BASEURL,
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/bluphim.png",
@@ -389,6 +389,35 @@ function parseSearchResponse(htmlResponse, url) {
     return parseListResponse(htmlResponse, url);
 }
 
+function bluGet(url, referer, timeoutMs) {
+    if (!url || typeof httpRequest !== "function") return "";
+    try {
+        var r = httpRequest(url, {
+            timeout: timeoutMs || 12000,
+            headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                "Referer": referer || "https://freetube.com.mx/"
+            }
+        });
+        if (typeof r === "string") return r;
+        return r ? (r.body || r.text || "") : "";
+    } catch (e) { return ""; }
+}
+
+// Host gốc có thể chặn IP/DPI (connection reset/timeout). Worker proxy HTML (reachable) đi trước
+// để tránh plugin treo tới timeout khi lấy watch page/chi tiết.
+function bluProxyHtml(url) {
+    return bluGet("https://1testcode.alokillgtv.workers.dev/" + url, "https://freetube.com.mx/", 15000);
+}
+
+function bluFetchWatchPage(watchUrl) {
+    var p = bluProxyHtml(watchUrl);
+    if (p && (p.indexOf("/tap-") > -1 || p.indexOf("<iframe") > -1)) return p;
+    var d = bluGet(watchUrl, "https://freetube.com.mx/", 12000);
+    if (d && (d.indexOf("/tap-") > -1 || d.indexOf("<iframe") > -1)) return d;
+    return "";
+}
+
 function parseMovieDetail(htmlResponse, url) {
     try {
         console.log("[FreeTube] parseMovieDetail: " + url);
@@ -401,6 +430,19 @@ function parseMovieDetail(htmlResponse, url) {
                 return htmlResponse;
             }
         } catch (eJson) {}
+
+        // 1b. Body rỗng/không phải trang chi tiết (host bị chặn → fetch native trả 500/rỗng)
+        //     → tải lại qua worker proxy reachable.
+        if (!htmlResponse ||
+            (htmlResponse.indexOf('class="poster"') < 0 &&
+             htmlResponse.indexOf('og:image') < 0 &&
+             htmlResponse.indexOf('/xem-phim/') < 0)) {
+            var reDet = bluProxyHtml(url);
+            if (reDet && reDet.length > 2000) {
+                console.log("[FreeTube] Detail body hỏng → refetch qua proxy (" + reDet.length + "B)");
+                htmlResponse = reDet;
+            }
+        }
 
         // 2. Parse HTML từ web gốc
         var titleM = htmlResponse.match(/<span[^>]*class=["']title["'][^>]*>([\s\S]*?)<\/span>/i) ||
@@ -450,19 +492,12 @@ function parseMovieDetail(htmlResponse, url) {
         // Nếu trang hiện tại là trang detail /phim/slug, cần fetch sang /xem-phim/slug
         var watchUrl = url.replace(/\/phim\//i, "/xem-phim/");
         var watchHtml = htmlResponse;
-        if (url.indexOf("/xem-phim/") === -1 && typeof httpRequest === "function") {
-            try {
-                var wRes = httpRequest(watchUrl, {
-                    headers: {
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                        "Referer": url
-                    }
-                });
-                if (wRes && (wRes.body || wRes.text)) {
-                    watchHtml = wRes.body || wRes.text;
-                }
-            } catch (wErr) {
-                console.log("[FreeTube] Fetch watch page error: " + wErr);
+        if (url.indexOf("/xem-phim/") === -1) {
+            var fetchedWatch = bluFetchWatchPage(watchUrl);
+            if (fetchedWatch) {
+                watchHtml = fetchedWatch;
+            } else {
+                console.log("[FreeTube] Không tải được watch page (cả proxy lẫn trực tiếp)");
             }
         }
 

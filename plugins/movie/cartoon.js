@@ -262,8 +262,8 @@ function getManifest() {
 
 function getHomeSections() {
   return JSON.stringify([
-    { slug: "cartoons", title: "Cartoons", type: "HORIZONTAL", path: "anime" },
-    { slug: "series", title: "Series", type: "Grid", path: "anime" }
+    { slug: "series", title: "Series", type: "Grid", path: "anime" },
+    { slug: "cartoons", title: "Cartoons", type: "HORIZONTAL", path: "anime" }
   ]);
 }
 
@@ -501,12 +501,19 @@ function parseMovieDetail(html, url) {
 // =============================================================================
 function parseDetailResponse(html, url, datasend) {
   var clean = String(url || "").split('|')[0].split('#')[0];
+  // Server topcartoons BÓP BĂNG nếu thiếu Referer (đo thực tế: ~20KB/s không Referer
+  // vs ~225KB/s có Referer). Phải gắn Referer/Origin cho ExoPlayer.
+  var CT_STREAM_HEADERS = {
+    "User-Agent": CT_UA,
+    "Referer": BASEURL + "/",
+    "Origin": BASEURL
+  };
   if (/\.(mp4|m3u8)([?#]|$)/i.test(clean)) {
     return JSON.stringify({
       url: clean,
       mimeType: /\.m3u8([?#]|$)/i.test(clean) ? "application/x-mpegURL" : "video/mp4",
       isEmbed: false,
-      headers: { "User-Agent": CT_UA },
+      headers: CT_STREAM_HEADERS,
       subtitles: []
     });
   }
@@ -518,12 +525,12 @@ function parseDetailResponse(html, url, datasend) {
         url: d.servers[0].episodes[0].id,
         mimeType: "video/mp4",
         isEmbed: false,
-        headers: { "User-Agent": CT_UA },
+        headers: CT_STREAM_HEADERS,
         subtitles: []
       });
     }
   }
-  return JSON.stringify({ url: "", mimeType: "", isEmbed: false, headers: { "User-Agent": CT_UA }, subtitles: [] });
+  return JSON.stringify({ url: "", mimeType: "", isEmbed: false, headers: CT_STREAM_HEADERS, subtitles: [] });
 }
 
 function parseEmbedResponse(html, url) {

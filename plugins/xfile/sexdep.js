@@ -1,5 +1,5 @@
 
-BASEURL = "https://sexdeplon.blog";
+BASEURL = "https://sexdeplon.net";
 var popup_html = "";
 
 // https://sexdep.vip/?page=2
@@ -11,7 +11,7 @@ function getManifest() {
         "description": "XXX Hay",
       	"info": "",
         "version": "2.4",
-        "baseUrl": "https://sexdeplon.blog",
+        "baseUrl": "https://sexdeplon.net",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/sexdep.png",
         "isEnabled": true,
         "layoutType": "HORIZONTAL",
@@ -351,14 +351,18 @@ function parseDetailResponse(html, url) {
         //    (zabitcdn/khác) → isEmbed:true để WebView mở + Custom-Js sniffer bắt m3u8.
         var isMedia = /\.(m3u8|mp4|mkv|webm)([?#]|$)/i.test(String(stream || ""));
         var isHttp = /^https?:\/\//i.test(String(stream || ""));
+        // Dùng đúng origin của trang chi tiết (domain có thể đổi .blog/.net...).
+        var pageOrigin = BASEURL;
+        var om = String(url || "").match(/^(https?:\/\/[^\/]+)/i);
+        if (om && om[1]) pageOrigin = om[1];
         var customjs = runjS();
         return JSON.stringify({
             "url": stream,
             "isEmbed": isHttp && !isMedia,
             "mimeType": isMedia ? (/\.mp4([?#]|$)/i.test(stream) ? "video/mp4" : "application/x-mpegURL") : "text/html",
             "headers": {
-                "Referer": BASEURL,
-                "Origin": BASEURL,
+                "Referer": pageOrigin + "/",
+                "Origin": pageOrigin,
                 "User-Agent": "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36",
                 // Đánh lừa thuật toán Client Hints của tường lửa
                 "Sec-Ch-Ua": '"Chromium";v="124", "Google Chrome";v="124", "Not-A.Brand";v="99"',
@@ -466,7 +470,9 @@ function runjS() {
     function checkUrlPlayable(url, callback) {
       try {
         var xhr = new XMLHttpRequest();
-        xhr.open('HEAD', url, true);
+        // Dùng GET + Range thay vì HEAD: nhiều CDN HLS trả 404/405 cho HEAD dù GET sống.
+        xhr.open('GET', url, true);
+        try { xhr.setRequestHeader('Range', 'bytes=0-1023'); } catch (e0) {}
         xhr.timeout = 3000;
 
         xhr.onreadystatechange = function () {

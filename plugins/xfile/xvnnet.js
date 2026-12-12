@@ -16,7 +16,7 @@ function getManifest() {
       "isEnabled": true,
       "isAdult": true,
       "adblock": false,
-      "type": "shortfilm",
+      "type": "VIDEO",
       "subtitleCat": false,
       popup_html: popup_html,
       "debug": true,
@@ -439,7 +439,7 @@ function parseListResponse(html, url) {
 
         // Gán duy nhất khối encodedDataSend mới này vào từng item
         for (var m = 0; m < items.length; m++) {
-            items[m].datasend = encodedDataSend;
+            items[m].datasend = "";
         }
 
         // 5. Báo trang tiếp theo cho hệ thống gọi lần sau
@@ -484,97 +484,56 @@ function parseListResponse(html, url) {
 
 // ===== HÀM TẠO KHỐI CHI TIẾT PHIM BEGIN ======
 function parseMovieDetail(html, url, datasend) {
-    log("parseMovieDetail[url]: \n" + url);
-    try {        
-        // === BƯỚC 2: TRÍCH XUẤT THÔNG TIN PHIM ===  
-        var listraw = BASE64.decode(datasend);
-        var listUrl = JSON.parse(listraw);
-        
-        var targetUrl = url;
+    // VIDEO: mỗi item là 1 video đơn. Không decode datasend / không dựng tập 1,2,3...
+    // Dùng FULL title + poster của video làm tên tập + thumb.
+    try {
+        var page = String(html || "");
+        var title = "";
+        var m = page.match(/property=["']og:title["']\s+content=["']([^"']+)["']/i);
+        if (m && m[1]) title = m[1];
+        if (!title) { m = page.match(/<title>([^<]+)/i); if (m && m[1]) title = m[1]; }
 
-        // Tìm vị trí (index) của URL hiện tại trong danh sách
-        var targetIndex = -1;
-        for (var i = 0; i < listUrl.length; i++) {
-            if (listUrl[i].url === targetUrl) {
-                targetIndex = i;
-                break;
-            }
-        }
+        var poster = "";
+        m = page.match(/property=["']og:image["']\s+content=["']([^"']+)["']/i);
+        if (m && m[1]) poster = m[1];
+        if (poster && poster.indexOf("//") === 0) poster = "https:" + poster;
+        if (poster && poster.indexOf("http") !== 0) poster = BASEURL + (poster.charAt(0) === "/" ? "" : "/") + poster;
 
-        // Logic sắp xếp: Cắt mảng từ targetIndex -> hết, sau đó nối với đoạn từ 0 -> targetIndex
-        if (targetIndex !== -1) {
-            var afterAndTarget = listUrl.slice(targetIndex); // Từ targetIndex đến cuối (vd: 22 -> 90)
-            var beforeTarget = listUrl.slice(0, targetIndex); // Từ 0 đến trước targetIndex (vd: 1 -> 21)
-            listUrl = afterAndTarget.concat(beforeTarget);
-            log("[SORT SUCCESS] Tìm thấy URL ở vị trí gốc " + (targetIndex + 1) + "/" + (afterAndTarget.length + beforeTarget.length) + ". Đã đẩy từ tập " + (targetIndex + 1) + " lên đầu.");
-        } else {
-            log("[SORT WARN] Không tìm thấy URL trong listUrl, giữ nguyên thứ tự ban đầu.");
-        }
+        var desc = "";
+        m = page.match(/property=["']og:description["']\s+content=["']([^"']+)["']/i);
+        if (m && m[1]) desc = m[1];
 
-        var item = listUrl[0];
-        var id = url;
-        var posterUrl = item.img;
-        var backdropUrl = item.img;
-        var title = item.name;
-        var originName = title;
-        var description = item.name;
-        var director = "";
-        var casts = "";
-        var category = "";
-        // menu category
-        var duration = "";
-        var status = "";
-        var episode_current = "";
-        var year = "";
-        var quality = "";
-        var rating = "";
-        var country = "";
-        var lang = "";
-        var extra = ""; //BASEAPI + "/sources?type="+tags+"&tmdbId=" + $data.tmdbId;
-        var servers = [];
-        var episodes = [];
-        listUrl.forEach(function(item, index){
-          episodes.push({
-            id: item.url,
-            name: "Video " + (index + 1),
-            slug: "video-" + (index + 1)
-          })
-        })
-        servers.push({
-            name: "Server",
-            episodes: episodes  
-       })  
-        var $return = JSON.stringify({
+        var ep = {
+            id: url || "",
+            name: title || "Xem Ngay",
+            slug: "full",
+            backdrop: poster || "",
+            datasend: ""
+        };
+        return JSON.stringify({
             id: url || "",
             title: title || "",
-            originName: originName || "",
-            posterUrl: posterUrl || "",
-            backdropUrl: backdropUrl || "",
-            description: description || "",
-            quality: quality || "",
-            year: year || "",
-            rating: rating || "",
-            status: status || "",
-            category: category || "",
-            episode_current: episode_current || "",
-            servers: servers || "",
-            duration: duration || "",
-            casts: casts || "",
-            director: director || "",
-            country: country || "",
-            lang: lang || "",
-            extra: extra || ""
+            originName: title || "",
+            posterUrl: poster || "",
+            backdropUrl: poster || "",
+            description: desc || "",
+            quality: "HD",
+            year: "",
+            rating: "",
+            status: "",
+            category: "",
+            episode_current: "",
+            servers: [{ name: "Server", episodes: [ep] }],
+            duration: "",
+            casts: "",
+            director: "",
+            country: "",
+            lang: "",
+            extra: ""
         });
-      //console.log("Return Movie:\n" + $return)
-      return $return
     } catch (e) {
         log("parseMovieDetail[err]:\n " + e);
-        return JSON.stringify({
-            id: "error",
-            title: "error",
-            description: url + "\n" + e,
-            servers: []
-        });
+        return JSON.stringify({ id: url || "error", title: "error", servers: [] });
     }
 }
 
@@ -588,56 +547,61 @@ function parseMovieDetail(html, url, datasend) {
 // ===== HÀM TẠO XỬ LÝ STREAM PHIM BEGIN ======
 
   function parseDetailResponse(html, url) {
-     console.log("parseDetailResponse dang xu ly: " + url);
-    if(!url || url == ""){
-      return JSON.stringify({ 
-        url: "https://vaxplugin.alokillgtv.workers.dev/blankvd.mp4", 
-        mimeType: "video/mp4", 
-        isEmbed: false, headers: {}, subtitles: [] 
-      });
+    if (!url || url === "") {
+        return JSON.stringify({ url: "", mimeType: "video/mp4", isEmbed: false, headers: {}, subtitles: [] });
     }
     try {
-      // embedUrl": "https://xnhau.show/embed/526141",
-      var stream = url;
-      var match = html.match(/embedUrl["'][^"']+["']([^"']+)["']/i);
-      if(match && match[1]){
-        var embed = match[1];
-        stream = embed;
-        var res = httpRequest(embed, {
-            method: "GET"
-        });  
-        if (res && res.isSuccessful) {
-            //console.log("ajax\n" + res.body)
-            if(res.body.indexOf("Video này đã bị xóa") > -1){
-              loiroi
+        var page = String(html || "");
+        var stream = "";
+
+        // 1) Trang chi tiết KVS thường ĐÃ có video_url trực tiếp → dùng luôn (nhanh, khỏi embed).
+        var m = page.match(/video_url\s*:\s*["']([^"']+)["']/i)
+             || page.match(/video_alt_url\s*:\s*["']([^"']+)["']/i)
+             || page.match(/(https?:\/\/[^"'\s]+\/get_file\/[^"'\s]+\.mp4[^"'\s]*)/i);
+        if (m && m[1]) stream = String(m[1]).replace(/&amp;/g, "&");
+
+        // 2) Fallback: bóc embedUrl rồi tải trang embed để lấy video_url.
+        if (!stream) {
+            var em = page.match(/["']embedUrl["']\s*:\s*["']([^"']+)["']/i)
+                  || page.match(/["']embedUrl["'][^"']*["']([^"']+)["']/i)
+                  || page.match(/<iframe[^>]+src=["']([^"']+\/embed\/[^"']+)["']/i);
+            var embed = em ? em[1] : "";
+            if (embed && embed.indexOf("//") === 0) embed = "https:" + embed;
+            if (embed) {
+                var res = httpRequest(embed, { method: "GET" });
+                if (res && res.isSuccessful && res.body) {
+                    var lv = String(res.body).match(/video_url\s*:\s*["']([^"']+)["']/i);
+                    if (lv && lv[1]) stream = String(lv[1]).replace(/&amp;/g, "&");
+                }
             }
-            var linkvd = res.body.match(/video_url:\s+["']([^"']+)["']/i);
-            if(linkvd && linkvd[1]){
-              stream = linkvd[1]
-            }
-            // video_url
         }
-      }
-      console.log("Stream\n" + stream)
-      return JSON.stringify({ 
-        url: stream, 
-        mimeType: "video/mp4", 
-        isEmbed: false, 
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-          "Referer": BASEURL,
-          "Origin": BASEURL
-        }, subtitles: [] 
-      });
+
+        // 3) Fallback: episode id đã là link media.
+        if (!stream) {
+            var u = String(url).split("|")[0].replace(/#.*$/, "");
+            if (/^https?:\/\//i.test(u) && /\.(mp4|m3u8)(\/|\?|#|$)/i.test(u)) stream = u;
+        }
+
+        if (!stream) {
+            return JSON.stringify({ url: "", mimeType: "video/mp4", isEmbed: false, headers: {}, subtitles: [] });
+        }
+        var hls = /\.m3u8(\/|\?|#|$)/i.test(stream);
+        return JSON.stringify({
+            url: stream,
+            mimeType: hls ? "application/x-mpegURL" : "video/mp4",
+            isEmbed: false,
+            headers: {
+                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+                "Referer": BASEURL + "/",
+                "Origin": BASEURL
+            },
+            subtitles: []
+        });
     } catch (e) {
-      console.log("parseDetailResponse[err]:\n " + e);
-      return JSON.stringify({ 
-        url: "https://vaxplugin.alokillgtv.workers.dev/blankvd.mp4", 
-        mimeType: "video/mp4", 
-        isEmbed: false, headers: {}, subtitles: [] 
-      });
+        log("parseDetailResponse[err]:\n " + e);
+        return JSON.stringify({ url: "", mimeType: "video/mp4", isEmbed: false, headers: {}, subtitles: [] });
     }
-  }
+}
   
   function parseEmbedResponse(html, url) {
     log("parseEmbedResponse [url]: " + url); //console.log("parseEmbedResponse [Raw]: " + html);

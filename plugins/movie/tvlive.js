@@ -49,19 +49,15 @@ function tlvGet(obj, path) {
 function tlvHttp(url, opts) {
     try {
         if (typeof httpRequest === "function") {
-            var r = httpRequest(url, opts || {});
+            // Timeout ngắn (8s) để server chết không treo resolve.
+            var o = opts || {};
+            if (o.timeout === undefined) o = Object.assign({}, o, { timeout: 8000 });
+            var r = httpRequest(url, o);
             if (r && r.isSuccessful && r.body) return String(r.body);
         }
     } catch (e) {
         tlvLog("http err " + (e && e.message ? e.message : e));
     }
-    /* Dự phòng: đi qua vax.local nếu httpRequest thất bại */
-    try {
-        if (typeof httpRequest === "function" && url.indexOf("vax.local") < 0) {
-            var r2 = httpRequest("https://vax.local/fetch?url=" + encodeURIComponent(url), opts || {});
-            if (r2 && r2.isSuccessful && r2.body) return String(r2.body);
-        }
-    } catch (e2) {}
     return "";
 }
 
@@ -532,7 +528,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "tvlive",
         "name": "VAX TV Live",
-        "version": "1.0.4",
+        "version": "1.0.5",
         "author": "Alokillgtv",
         "baseUrl": "https://freem3u.xyz",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/tvlive.png",
@@ -919,6 +915,89 @@ function tlvResolveOne(s) {
     return tlvFromDirect(s, url);
 }
 
+/* ── Probe song song (fetchAll) + cache resolver ─────────────────── */
+function tlvProbeUrl(s) {
+    var u = String((s && s.url) || "");
+    if (/(?:^|\/)shaka\.html/i.test(u)) {
+        var m = u.match(/[?&]videoUrl=([^&]+)/i);
+        if (m) { try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; } }
+    }
+    return u;
+}
+
+function tlvProbeIsDirectHls(res) {
+    var body = String((res && res.body) || "");
+    return body.indexOf("#EXTM3U") === 0;
+}
+
+function tlvProbeOk(res) {
+    if (!res) return false;
+    var code = Number(res.status || 0);
+    if (code >= 200 && code < 400) return true;
+    var b = String(res.body || "");
+    return b.indexOf("#EXTM3U") === 0 || b.indexOf("{") === 0 || b.indexOf("<") === 0;
+}
+
+/* Xếp lại server: direct-HLS reachable → reachable (giữ rank) → còn lại.
+   Probe top 5 SONG SONG qua fetchAll (native batch) → chọn server sống trước,
+   tránh chờ tuần tự một server chết (mỗi server 8s). */
+function tlvOrderByProbe(servers) {
+    try {
+        if (typeof fetchAll !== "function" || !servers || servers.length < 2) return servers;
+        var reqs = [], map = [];
+        for (var i = 0; i < servers.length && reqs.length < 5; i++) {
+            var pu = tlvProbeUrl(servers[i]);
+            if (!pu || !/^https?:\/\//i.test(pu)) continue;
+            reqs.push({ url: pu, method: "GET", headers: tlvHeadersFrom(servers[i]) || {}, timeout: 5000 });
+            map.push(i);
+        }
+        if (reqs.length < 2) return servers;
+        var res = fetchAll(reqs, { timeout: 5000 });
+        if (!res || !res.length) return servers;
+        var reach = {}, directHls = {};
+        for (var j = 0; j < map.length; j++) {
+            if (tlvProbeOk(res[j])) {
+                reach[map[j]] = true;
+                if (tlvProbeIsDirectHls(res[j])) directHls[map[j]] = true;
+            }
+        }
+        var a = [], b = [], c = [];
+        for (var k = 0; k < servers.length; k++) {
+            if (directHls[k]) a.push(servers[k]);
+            else if (reach[k]) b.push(servers[k]);
+            else c.push(servers[k]);
+        }
+        return a.concat(b, c);
+    } catch (e) { return servers; }
+}
+
+/* exp (ms) từ JWT Authorization (resolver sid) → cache tới sát hạn token. */
+function tlvJwtExpMs(tok) {
+    try {
+        var t = String(tok || "").replace(/^Bearer\s+/i, "").trim();
+        var p = t.split(".")[1];
+        if (!p) return 0;
+        var s = p.replace(/-/g, "+").replace(/_/g, "/");
+        while (s.length % 4) s += "=";
+        var raw = "";
+        if (typeof atob === "function") raw = atob(s);
+        else if (typeof base64Decode === "function") raw = base64Decode(s);
+        if (!raw) return 0;
+        var o = JSON.parse(raw);
+        var e = Number((o && o.exp) || 0);
+        return e > 0 ? e * 1000 : 0;
+    } catch (e2) { return 0; }
+}
+
+function tlvResolveCached(sv) {
+    var out = null;
+    try { out = tlvResolveOne(sv); } catch (e) { out = null; }
+    if (out && out.url) {
+        TVLIVE_RESOLVED[sv.id] = { at: Date.now(), out: out, exp: Number(out.expireAt || 0) };
+    }
+    return out;
+}
+
 /* Trả JSON stream cho KÊNH.
    serverTag = "srv-0".."srv-N": chọn đúng server đó trước, các server khác sau.
    Không có tag: xoay từ server ưu tiên. */
@@ -938,13 +1017,25 @@ function tlvStreamJsonFor(channelId, serverTag) {
         }
     }
 
+    var now = Date.now();
+    /* 1) Cache kết quả (10 phút, không vượt hạn token). */
     for (var i = 0; i < order.length; i++) {
-        var sv = order[i];
-        var out = null;
-        try { out = tlvResolveOne(sv); } catch (e) {
-            tlvLog("resolve " + (sv.name || "?") + " lỗi: " + (e && e.message ? e.message : e));
-            out = null;
+        var c = TVLIVE_RESOLVED[order[i].id];
+        if (c && c.out && c.out.url) {
+            var expOk = !c.exp || now < c.exp;
+            if ((now - c.at) < 10 * 60 * 1000 && expOk) {
+                tlvLog("kênh " + channelId + " → cache " + (order[i].name || "?"));
+                return JSON.stringify(c.out);
+            }
         }
+    }
+
+    /* 2) Probe song song → ưu tiên direct-HLS reachable, tránh chờ server chết. */
+    order = tlvOrderByProbe(order);
+
+    for (var j = 0; j < order.length; j++) {
+        var sv = order[j];
+        var out = tlvResolveCached(sv);
         if (out && out.url) {
             tlvLog("kênh " + channelId + " → " + (sv.name || "?") + " OK");
             return JSON.stringify(out);
@@ -1266,7 +1357,7 @@ function tlvResolveFinalUrl(url, headers) {
         var r = null;
         try {
             if (typeof httpRequest === "function") {
-                r = httpRequest(cur, { method: "GET", headers: Object.assign({}, h) });
+            r = httpRequest(cur, { method: "GET", headers: Object.assign({}, h), timeout: 8000 });
             }
         } catch (e) { return cur; }
         if (!r) return cur;
@@ -1548,6 +1639,13 @@ function tlvFromResolver(s) {
     var out = { url: val, isEmbed: false, mimeType: tlvMime(val) };
     if (Object.keys(headers).length) out.headers = headers;
     out = tlvFlattenMaster(tlvFinalizeHls(out, val, Object.keys(headers).length ? headers : null));
+    /* Cache tới sát hạn token (resolver sid hay kèm Authorization JWT). */
+    var _auth = "";
+    for (var _hk in headers) {
+        if (headers.hasOwnProperty(_hk) && _hk.toLowerCase() === "authorization") _auth = headers[_hk];
+    }
+    var _expAt = tlvJwtExpMs(_auth);
+    if (_expAt > 0) out.expireAt = _expAt - 60000;
     return out;
 }
 

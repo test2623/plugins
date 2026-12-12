@@ -438,21 +438,35 @@ JSON.parse(parseMovieDetail(outerHTML, $url));
 
 function parseDetailResponse(html, url) {
     try {
+        var page = String(html || "");
+        // KVS flashvars: chọn chất lượng cao nhất có sẵn (alt3 > alt2 > alt > url).
+        var m = page.match(/video_alt_url3\s*:\s*'([^']+)'/i)
+             || page.match(/video_alt_url2\s*:\s*'([^']+)'/i)
+             || page.match(/video_alt_url\s*:\s*'([^']+)'/i)
+             || page.match(/video_url\s*:\s*'([^']+)'/i)
+             || page.match(/(https?:\/\/[^"'\s]+\/get_file\/[^"'\s]+)/i);
+        var stream = "";
+        if (m && m[1]) stream = String(m[1]).replace(/&amp;/g, "&").replace(/^[\s\S]*?http/i, "http");
+        // Fallback: episode id chính là link media trực tiếp (bỏ marker #...).
+        if (!stream) {
+            var u = String(url || "").split("|")[0].replace(/#.*$/, "");
+            if (/^https?:\/\//i.test(u) && /\.(mp4|m3u8)(\/|\?|#|$)/i.test(u)) stream = u;
+        }
+        if (!stream) return JSON.stringify({ "url": "", "headers": {} });
+        var hls = /\.m3u8(\/|\?|#|$)/i.test(stream);
         return JSON.stringify({
-            "url": "",
-            "isEmbed": false, // Chuyển về false để ưu tiên ExoPlayer native
-            "mimeType": "application/x-mpegURL", // Dùng biến mimeType đã xử lý
+            "url": stream,
+            "isEmbed": false,
+            "mimeType": hls ? "application/x-mpegURL" : "video/mp4",
             "headers": {
-                "Referer": BASEURL,
+                "Referer": BASEURL + "/",
+                "Origin": BASEURL,
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-            }
+            },
+            "subtitles": []
         });
     } catch (e) {
-        log("stream error: " + e);
-        return JSON.stringify({
-            "url": "",
-            "headers": {}
-        });
+        return JSON.stringify({ "url": "", "headers": {} });
     }
 }
 

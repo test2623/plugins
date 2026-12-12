@@ -1,249 +1,145 @@
 /**
- * Plugin VAX PRO TTS (type: "tts")
- * Chứa toàn bộ:
- * - Danh sách 200 giọng đọc biểu cảm Vax Pro
- * - Link gói mẫu `audio.zip` (getSamplePackConfig) để App tự tải & giải nén nghe thử 0ms
- * - Bộ chèn thẻ cảm xúc tự động (`[laughs]`, `[sobs]`, `[sighs]`, `[warm]`, `[curious]`...)
- * - Hàm `synthesize(paramsJson)` tạo file MP3 trực tiếp.
+ * Plugin Tts Free (type: "tts") cho VAAPP
+ * Tham khảo từ Cartesia TTS:
+ * - Tích hợp 13 giọng đọc AI tiếng Việt (9 Nữ, 4 Nam) kèm link nghe thử trực tiếp.
+ * - Tự động xin access-token ngắn hạn (60s) trực tiếp từ https://backend.cartesia.ai/access-token/site
+ *   và cache tái sử dụng cho đến khi còn <= 15s để tiết kiệm hạn mức (~150 token/ngày/IP).
+ * - Gọi trực tiếp REST endpoint `POST https://api.cartesia.ai/tts/bytes` trả về MP3 44.1kHz 128kbps
+ *   dạng Base64 (`audioBase64`) để App giải mã và phát ngay, không cần WebSocket.
+ * - Hỗ trợ tốc độ đọc (`rate`: 0.6–1.5) và cảm xúc (`neutral`, `calm`, `angry`, `content`, `sad`).
  *
  * Khai báo trong plugins.json:
  * {
- *   "id": "vax_pro_tts",
- *   "name": "Giọng Đọc Vax Pro (200 Giọng Biểu Cảm)",
+ *   "id": "vax_tts_free",
+ *   "name": "Tts Free",
  *   "version": "1.0.0",
  *   "type": "tts",
- *   "isVip": true,
- *   "description": "Kho 200 giọng đọc AI tự động chèn cảm xúc, nghe thử qua gói audio.zip",
- *   "scriptUrl": "https://.../vax_pro_tts_plugin.js"
+ *   "isVip": false,
+ *   "description": "Kho 13 giọng đọc AI tiếng Việt miễn phí (Nam/Nữ), tốc độ phản hồi nhanh",
+ *   "scriptUrl": "https://.../vax_tts_free_plugin.js"
  * }
  */
 
-var SAMPLE_ZIP_URL = "https://github.com/youngbi/vaxapp/releases/download/NewUpdate/audio.zip";
-var SAMPLE_WORKER_BASE = "https://vaxplugin.alokillgtv02.workers.dev/tv/novel/file/";
-var DIRECT_TTS_API = "https://soniox.com/api/text-to-speech";
+var TOKEN_URL = "https://backend.cartesia.ai/access-token/site";
+var TTS_BYTES_URL = "https://api.cartesia.ai/tts/bytes";
+var API_VERSION = "2026-08-14";
+var DEFAULT_MODEL = "sonic-3.6";
+var DEFAULT_LANGUAGE = "vi";
+var DEFAULT_SAMPLE_RATE = 44100;
+var DEFAULT_BIT_RATE = 128000;
+var REQUEST_TIMEOUT_MS = 30000;
 
-var VAX_PRO_RAW = [
-    ["mai", "Xuân Mai (Nữ Việt)", "Mai"],
-    ["huong", "Thu Hương (Nữ Việt)", "Huong"],
-    ["linh", "Linh Chi (Nữ Việt)", "Linh"],
-    ["daniel", "Đức Thịnh (Nam)", "Daniel"],
-    ["nina", "Bảo Ngọc (Nữ)", "Nina"],
-    ["emma", "Ngọc Lan (Nữ)", "Emma"],
-    ["adrian", "Minh Quân (Nam)", "Adrian"],
-    ["grace", "Mai Anh (Nữ)", "Grace"],
-    ["owen", "Hoàng Nam (Nam)", "Owen"],
-    ["mina", "Thu Hà (Nữ)", "Mina"],
-    ["kenji", "Tuấn Anh (Nam JP)", "Kenji"],
-    ["rafael", "Quốc Bảo (Nam)", "Rafael"],
-    ["mateo", "Thành Long (Nam)", "Mateo"],
-    ["lucia", "Hồng Nhung (Nữ)", "Lucia"],
-    ["oliver", "Văn Hùng (Nam)", "Oliver"],
-    ["arthur", "Đình Khôi (Nam)", "Arthur"],
-    ["isla", "Bích Ngọc (Nữ)", "Isla"],
-    ["victoria", "Phương Anh (Nữ)", "Victoria"],
-    ["cooper", "Trung Kiên (Nam)", "Cooper"],
-    ["mason", "Bảo Long (Nam)", "Mason"],
-    ["ruby", "Khánh Linh (Nữ)", "Ruby"],
-    ["arjun", "Hữu Phước (Nam IN)", "Arjun"],
-    ["rohan", "Xuân Trường (Nam IN)", "Rohan"],
-    ["priya", "Ngọc Ánh (Nữ IN)", "Priya"],
-    ["bryce", "Tiến Dũng (Nam)", "Bryce"],
-    ["trevor", "Hồng Sơn (Nam)", "Trevor"],
-    ["evan", "Quang Huy (Nam)", "Evan"],
-    ["nathan", "Anh Tuấn (Nam)", "Nathan"],
-    ["karan", "Cao Sơn (Nam IN)", "Karan"],
-    ["wesley", "Bình An (Nam)", "Wesley"],
-    ["curtis", "Đăng Khoa (Nam)", "Curtis"],
-    ["miles", "Thanh Tùng (Nam)", "Miles"],
-    ["preston", "Minh Trí (Nam)", "Preston"],
-    ["walter", "Quốc Khánh (Nam)", "Walter"],
-    ["russell", "Duy Khánh (Nam)", "Russell"],
-    ["tunde", "Nhật Minh (Nam AF)", "Tunde"],
-    ["nigel", "Thiên Bảo (Nam)", "Nigel"],
-    ["shane", "Gia Huy (Nam)", "Shane"],
-    ["silas", "Hải Đăng (Nam)", "Silas"],
-    ["reid", "Tuấn Kiệt (Nam)", "Reid"],
-    ["emilio", "Đức Duy (Nam ES)", "Emilio"],
-    ["alistair", "Hùng Dũng (Nam)", "Alistair"],
-    ["dominic", "Khánh Duy (Nam)", "Dominic"],
-    ["emerson", "Việt Hoàng (Nam)", "Emerson"],
-    ["harlan", "Đông Nghi (Nam)", "Harlan"],
-    ["bennett", "Minh Khoa (Nam)", "Bennett"],
-    ["elliot", "Trọng Nghĩa (Nam)", "Elliot"],
-    ["sebastian", "Hữu Đạt (Nam)", "Sebastian"],
-    ["haruto", "Công Thành (Nam JP)", "Haruto"],
-    ["freddie", "Phú Quý (Nam)", "Freddie"],
-    ["logan", "Đại Nghĩa (Nam)", "Logan"],
-    ["poppy", "Thanh Thảo (Nữ)", "Poppy"],
-    ["harper", "Diễm My (Nữ)", "Harper"],
-    ["cordelia", "Mỹ Linh (Nữ)", "Cordelia"],
-    ["reese", "Hồng Ngọc (Nữ)", "Reese"],
-    ["hazel", "Kim Chi (Nữ)", "Hazel"],
-    ["juliet", "Yến Nhi (Nữ)", "Juliet"],
-    ["piper", "Bảo Châu (Nữ)", "Piper"],
-    ["reyna", "Quỳnh Anh (Nữ)", "Reyna"],
-    ["kayla", "Trúc Ly (Nữ)", "Kayla"],
-    ["sloane", "Ngọc Trinh (Nữ)", "Sloane"],
-    ["iris", "Thu Thảo (Nữ)", "Iris"],
-    ["freya", "Hà My (Nữ)", "Freya"],
-    ["brooke", "Minh Thư (Nữ)", "Brooke"],
-    ["bonnie", "Ngọc Hân (Nữ)", "Bonnie"],
-    ["imogen", "Tuyết Mai (Nữ)", "Imogen"],
-    ["arabella", "Hải Yến (Nữ)", "Arabella"],
-    ["colleen", "Thu Trang (Nữ)", "Colleen"],
-    ["margo", "Phương Linh (Nữ)", "Margo"],
-    ["nora", "Ngọc Diệp (Nữ)", "Nora"],
-    ["bianca", "Hồng Đào (Nữ)", "Bianca"],
-    ["sari", "Kim Ngân (Nữ)", "Sari"],
-    ["kabir", "Xuân Bắc (Nam IN)", "Kabir"],
-    ["kavya", "Ánh Tuyết (Nữ IN)", "Kavya"],
-    ["aarav", "Nam Khánh (Nam IN)", "Aarav"],
-    ["dev", "Bảo Khang (Nam IN)", "Dev"],
-    ["nikhil", "Khang Duy (Nam IN)", "Nikhil"],
-    ["ashok", "Đức Anh (Nam IN)", "Ashok"],
-    ["ishita", "Tường Vy (Nữ IN)", "Ishita"],
-    ["aman", "Quốc Anh (Nam IN)", "Aman"],
-    ["shalini", "Ngọc Huyền (Nữ IN)", "Shalini"],
-    ["manav", "Trường Sơn (Nam IN)", "Manav"],
-    ["nisha", "Thanh Hằng (Nữ IN)", "Nisha"],
-    ["karthik", "Văn Nam (Nam IN)", "Karthik"],
-    ["meena", "Bảo Trâm (Nữ IN)", "Meena"],
-    ["vani", "Mai Phương (Nữ IN)", "Vani"],
-    ["surya", "Đình Bảo (Nam IN)", "Surya"],
-    ["deepa", "Thu Giang (Nữ IN)", "Deepa"],
-    ["sundar", "Nhật Nam (Nam IN)", "Sundar"],
-    ["gurpreet", "Hải Long (Nam IN)", "Gurpreet"],
-    ["madhura", "Hồng Vân (Nữ IN)", "Madhura"],
-    ["venkat", "Trung Hiếu (Nam IN)", "Venkat"],
-    ["rajan", "Minh Hiếu (Nam IN)", "Rajan"],
-    ["lekha", "Ngọc Bích (Nữ IN)", "Lekha"],
-    ["sneha", "Bạch Tuyết (Nữ IN)", "Sneha"],
-    ["bhavana", "Thanh Vân (Nữ IN)", "Bhavana"],
-    ["mohan", "Xuân Hòa (Nam IN)", "Mohan"],
-    ["divya", "Yến Linh (Nữ IN)", "Divya"],
-    ["camila", "Hoàng Yến (Nữ ES)", "Camila"],
-    ["santiago", "Thái Sơn (Nam ES)", "Santiago"],
-    ["damian", "Đức Long (Nam ES)", "Damian"],
-    ["facundo", "Hồng Quân (Nam ES)", "Facundo"],
-    ["valentina", "Thu Cúc (Nữ ES)", "Valentina"],
-    ["alonso", "Quốc Trung (Nam ES)", "Alonso"],
-    ["renata", "Ngọc Hà (Nữ ES)", "Renata"],
-    ["mariana", "Tú Anh (Nữ ES)", "Mariana"],
-    ["lorenzo", "Trọng Tấn (Nam ES)", "Lorenzo"],
-    ["emiliano", "Văn Tiến (Nam ES)", "Emiliano"],
-    ["paulina", "Ngọc Mai (Nữ ES)", "Paulina"],
-    ["alvaro", "Anh Khoa (Nam ES)", "Alvaro"],
-    ["rodrigo", "Đình Nam (Nam ES)", "Rodrigo"],
-    ["guillermo", "Công Danh (Nam ES)", "Guillermo"],
-    ["marta", "Minh Châu (Nữ ES)", "Marta"],
-    ["sergio", "Phước Long (Nam ES)", "Sergio"],
-    ["hector", "Bảo Khôi (Nam ES)", "Hector"],
-    ["javier", "Nhật Huy (Nam ES)", "Javier"],
-    ["carmen", "Diệu Linh (Nữ ES)", "Carmen"],
-    ["thiago", "Hữu Khánh (Nam PT)", "Thiago"],
-    ["juliana", "Thanh Ngọc (Nữ PT)", "Juliana"],
-    ["larissa", "Hương Giang (Nữ PT)", "Larissa"],
-    ["vinicius", "Mạnh Cường (Nam PT)", "Vinicius"],
-    ["bruna", "Mỹ Duyên (Nữ PT)", "Bruna"],
-    ["leandro", "Tuấn Vũ (Nam PT)", "Leandro"],
-    ["diogo", "Hoàng Long (Nam PT)", "Diogo"],
-    ["rui", "Minh Nhật (Nam PT)", "Rui"],
-    ["nuno", "Đông Hải (Nam PT)", "Nuno"],
-    ["bernardo", "Xuân Đông (Nam PT)", "Bernardo"],
-    ["matilde", "Kiều Anh (Nữ PT)", "Matilde"],
-    ["duarte", "Hồng Đức (Nam PT)", "Duarte"],
-    ["julien", "Trung Kiệt (Nam FR)", "Julien"],
-    ["genevieve", "Ngọc Thảo (Nữ FR)", "Genevieve"],
-    ["olivier", "Văn Khánh (Nam FR)", "Olivier"],
-    ["antoine", "Công Khánh (Nam FR)", "Antoine"],
-    ["elodie", "Ái Vân (Nữ FR)", "Elodie"],
-    ["camille", "Diệu Hương (Nữ FR)", "Camille"],
-    ["manon", "Lệ Hằng (Nữ FR)", "Manon"],
-    ["mathieu", "Thiện Nam (Nam FR)", "Mathieu"],
-    ["celine", "Hồng Hạnh (Nữ FR)", "Celine"],
-    ["baptiste", "Đình Trung (Nam FR)", "Baptiste"],
-    ["noemie", "Thanh Mai (Nữ FR)", "Noemie"],
-    ["jonas", "Hữu Trung (Nam DE)", "Jonas"],
-    ["konrad", "Xuân Huy (Nam DE)", "Konrad"],
-    ["matthias", "Thành Đạt (Nam DE)", "Matthias"],
-    ["florian", "Đăng Duy (Nam DE)", "Florian"],
-    ["annika", "Ngọc Phương (Nữ DE)", "Annika"],
-    ["tobias", "Duy Anh (Nam DE)", "Tobias"],
-    ["lena", "Thu Phương (Nữ DE)", "Lena"],
-    ["reinhard", "Nhật Duy (Nam DE)", "Reinhard"],
-    ["stefan", "Hải Quân (Nam DE)", "Stefan"],
-    ["marlene", "Tuyết Nhung (Nữ DE)", "Marlene"],
-    ["marco", "Đức Huy (Nam IT)", "Marco"],
-    ["giulia", "Nhã Uyên (Nữ IT)", "Giulia"],
-    ["riccardo", "Anh Duy (Nam IT)", "Riccardo"],
-    ["valeria", "Bảo Yến (Nữ IT)", "Valeria"],
-    ["massimo", "Quang Minh (Nam IT)", "Massimo"],
-    ["alessandro", "Hồng Phúc (Nam IT)", "Alessandro"],
-    ["davide", "Công Minh (Nam IT)", "Davide"],
-    ["giulio", "Trọng Hiếu (Nam IT)", "Giulio"],
-    ["taras", "Đông Quân (Nam UA)", "Taras"],
-    ["andrei", "Xuân Khánh (Nam RU)", "Andrei"],
-    ["yana", "Kim Anh (Nữ RU)", "Yana"],
-    ["bohdan", "Trường Khánh (Nam UA)", "Bohdan"],
-    ["vadim", "Văn Lâm (Nam RU)", "Vadim"],
-    ["kirill", "Xuân Lâm (Nam RU)", "Kirill"],
-    ["marek", "Đình Khánh (Nam PL)", "Marek"],
-    ["szymon", "Hữu Nghĩa (Nam PL)", "Szymon"],
-    ["faisal", "Tuấn Tú (Nam AR)", "Faisal"],
-    ["layla", "Ngọc Quỳnh (Nữ AR)", "Layla"],
-    ["hind", "Diệp Anh (Nữ AR)", "Hind"],
-    ["rania", "Hồng Loan (Nữ AR)", "Rania"],
-    ["yousef", "Đăng Khôi (Nam AR)", "Yousef"],
-    ["karim", "Hoàng Khang (Nam AR)", "Karim"],
-    ["wei", "Việt Dũng (Nam ZH)", "Wei"],
-    ["meilin", "Thu Yến (Nữ ZH)", "Meilin"],
-    ["haoran", "Đức Trung (Nam ZH)", "Haoran"],
-    ["zihan", "Lan Anh (Nữ ZH)", "Zihan"],
-    ["aoi", "Ngọc Vân (Nữ JP)", "Aoi"],
-    ["yuki", "Minh Ngọc (Nữ JP)", "Yuki"],
-    ["sota", "Quốc Duy (Nam JP)", "Sota"],
-    ["riku", "Xuân Quý (Nam JP)", "Riku"],
-    ["hikari", "Phương Nga (Nữ JP)", "Hikari"],
-    ["nanami", "Hạnh Nguyên (Nữ JP)", "Nanami"],
-    ["yuto", "Phúc An (Nam JP)", "Yuto"],
-    ["sakura", "Ngọc Trân (Nữ JP)", "Sakura"],
-    ["rina", "Ánh Nguyệt (Nữ JP)", "Rina"],
-    ["jihoon", "Huy Hoàng (Nam KR)", "Jihoon"],
-    ["minjun", "Nhật Quang (Nam KR)", "Minjun"],
-    ["seojun", "Đình Khang (Nam KR)", "Seojun"],
-    ["daeho", "Văn Khôi (Nam KR)", "Daeho"],
-    ["jiwoo", "Thùy Linh (Nữ KR)", "Jiwoo"],
-    ["hyunwoo", "Đông Huy (Nam KR)", "Hyunwoo"],
-    ["junseo", "Bảo Quân (Nam KR)", "Junseo"],
-    ["aiman", "Trung Quân (Nam MY)", "Aiman"],
-    ["nurul", "Cẩm Tú (Nữ MY)", "Nurul"],
-    ["bayu", "Anh Quân (Nam ID)", "Bayu"],
-    ["rizky", "Đức Quân (Nam ID)", "Rizky"],
-    ["wahyu", "Trọng Khang (Nam ID)", "Wahyu"],
-    ["gilang", "Hữu Long (Nam ID)", "Gilang"],
-    ["maricel", "Ngân Hà (Nữ PH)", "Maricel"],
-    ["budi", "Đông Khang (Nam ID)", "Budi"]
+var SAMPLE_BASE = "https://vaxplugin.alokillgtv.workers.dev/tv/novel/file4/";
+
+var DEFAULT_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+
+var TTS_FREE_VOICES = [
+    {
+        id: "8e8f222d-c817-4cc5-822b-8bf76ca7e98d",
+        name: "Diễm Liên",
+        sex: "Nữ",
+        tagline: "Nhẹ nhàng, truyền cảm",
+        file: "8e8f222d-c817-4cc5-822b-8bf76ca7e98d - Diễm Liên (Nữ).mp3"
+    },
+    {
+        id: "935a9060-373c-49e4-b078-f4ea6326987a",
+        name: "Hoa Linh",
+        sex: "Nữ",
+        tagline: "Êm dịu, tự nhiên",
+        file: "935a9060-373c-49e4-b078-f4ea6326987a - Hoa Linh (Nữ).mp3"
+    },
+    {
+        id: "097283b8-f785-42e2-bbf0-83738e0be65a",
+        name: "Ninh Ngọc",
+        sex: "Nữ",
+        tagline: "Rõ ràng, mạch lạc",
+        file: "097283b8-f785-42e2-bbf0-83738e0be65a - Ninh Ngọc (Nữ).mp3"
+    },
+    {
+        id: "b1ef4710-125e-4304-923e-ec243fbe0f9c",
+        name: "Phiêu Hương",
+        sex: "Nữ",
+        tagline: "Điềm tĩnh, dễ nghe",
+        file: "b1ef4710-125e-4304-923e-ec243fbe0f9c - Phiêu Hương (Nữ).mp3"
+    },
+    {
+        id: "882d4b0b-d812-4252-8cd4-fbe25cb09f61",
+        name: "Bích Trâm",
+        sex: "Nữ",
+        tagline: "Tươi tắn, thân thiện",
+        file: "882d4b0b-d812-4252-8cd4-fbe25cb09f61 - Bích Trâm (Nữ).mp3"
+    },
+    {
+        id: "f1bdc97e-76d1-4bfe-95ba-f3a0bc7e6a7e",
+        name: "Thanh Trang",
+        sex: "Nữ",
+        tagline: "Trầm ổn, ôn hòa",
+        file: "f1bdc97e-76d1-4bfe-95ba-f3a0bc7e6a7e - Thanh Trang (Nữ).mp3"
+    },
+    {
+        id: "66dd66aa-0d97-4bc0-be78-e0560923ceef",
+        name: "Vũ Hoa",
+        sex: "Nữ",
+        tagline: "Chuẩn mực, rõ chữ",
+        file: "66dd66aa-0d97-4bc0-be78-e0560923ceef - Vũ Hoa (Nữ).mp3"
+    },
+    {
+        id: "d2065f28-70d9-434a-8563-4769b06e8bc0",
+        name: "Mỹ Nhung",
+        sex: "Nữ",
+        tagline: "Sắc nét, dứt khoát",
+        file: "d2065f28-70d9-434a-8563-4769b06e8bc0 - Mỹ Nhung (Nữ).mp3"
+    },
+    {
+        id: "b8cd71e3-bc14-4538-a530-d6314731c036",
+        name: "Liễu Hồng",
+        sex: "Nữ",
+        tagline: "Đa ngôn ngữ, êm ái",
+        file: "b8cd71e3-bc14-4538-a530-d6314731c036 - Liễu Hồng (Nữ).mp3"
+    },
+    {
+        id: "0e58d60a-2f1a-4252-81bd-3db6af45fb41",
+        name: "Minh Dực",
+        sex: "Nam",
+        tagline: "Hội thoại (miền Trung)",
+        file: "0e58d60a-2f1a-4252-81bd-3db6af45fb41 - Minh Dực (Nam).mp3"
+    },
+    {
+        id: "311de63c-7fb4-4a21-b920-a006550b3c98",
+        name: "Bắc Hải",
+        sex: "Nam",
+        tagline: "Trầm ấm, rõ ràng",
+        file: "311de63c-7fb4-4a21-b920-a006550b3c98 - Bắc Hải (Nam).mp3"
+    },
+    {
+        id: "4aed132b-81d7-4afb-b0a5-487ca91a37a4",
+        name: "Phú Bảo",
+        sex: "Nam",
+        tagline: "Điềm đạm, tự nhiên",
+        file: "4aed132b-81d7-4afb-b0a5-487ca91a37a4 - Phú Bảo (Nam).mp3"
+    },
+    {
+        id: "e866be38-7625-494b-99fe-cc0b45488043",
+        name: "Duy Khiêm",
+        sex: "Nam",
+        tagline: "Ấm áp, dễ nghe",
+        file: "e866be38-7625-494b-99fe-cc0b45488043 - Duy Khiêm (Nam).mp3"
+    }
 ];
+
+var _cachedToken = "";
+var _cachedTokenExp = 0;
 
 function getManifest() {
     return {
         id: "vax_pro_tts",
-        name: "Giọng Đọc Vax Pro (200 Giọng Biểu Cảm)",
-        version: "1.0.0",
+        name: "Tts Free",
+        version: "1.0.1",
         type: "tts",
-        isVip: true,
+        isVip: false,
         author: "VAAPP",
-        description: "Kho 200 giọng đọc AI tự động chèn thẻ cảm xúc, gói mẫu audio.zip"
+        description: "Kho 13 giọng đọc AI tiếng Việt miễn phí (Nam/Nữ), tốc độ phản hồi nhanh"
     };
-}
-
-/**
- * Khai báo gói file mẫu audio.zip cho Vax Pro để App tự tải & giải nén khi bấm Nghe thử
- */
-function getSamplePackConfig() {
-    return JSON.stringify({
-        sampleZipUrl: SAMPLE_ZIP_URL
-    });
 }
 
 function isSubtitleToVoice() {
@@ -252,103 +148,249 @@ function isSubtitleToVoice() {
 
 function getVoices() {
     var list = [];
-    for (var i = 0; i < VAX_PRO_RAW.length; i++) {
-        var row = VAX_PRO_RAW[i];
-        var key = row[0];
-        var rawLabel = row[1];
-        var apiVoiceId = row[2];
-
-        var pStart = rawLabel.indexOf("(");
-        var pEnd = rawLabel.indexOf(")");
-        var insideParen = (pStart !== -1 && pEnd !== -1) ? rawLabel.substring(pStart + 1, pEnd).trim() : "";
-        var baseName = (pStart !== -1) ? rawLabel.substring(0, pStart).trim() : rawLabel;
-        var isFemale = insideParen.toLowerCase().indexOf("nữ") === 0;
-        var gender = isFemale ? "Nữ" : "Nam";
-        var extraTag = insideParen.replace(/^Nữ/i, "").replace(/^Nam/i, "").trim();
-        var desc = extraTag ? ("Vax Pro · " + extraTag) : "Vax Pro · Biểu cảm";
-        var zipEntryName = apiVoiceId + " - " + rawLabel + ".mp3";
-
+    for (var i = 0; i < TTS_FREE_VOICES.length; i++) {
+        var v = TTS_FREE_VOICES[i];
         list.push({
-            id: "vaxpro_" + key,
-            displayName: baseName + " (" + gender + ")",
-            gender: gender,
-            category: "Vax Pro",
-            description: desc,
+            id: "ttsfree_" + v.id,
+            displayName: v.name + " (" + v.sex + ")",
+            gender: v.sex,
+            category: "Tts Free",
+            description: "Tts Free · " + v.tagline,
             engineType: "js_api",
-            sampleZipUrl: SAMPLE_ZIP_URL,
-            sampleZipEntry: zipEntryName,
-            sampleUrl: SAMPLE_WORKER_BASE + encodeURIComponent(zipEntryName),
+            sampleUrl: SAMPLE_BASE + encodeURIComponent(v.file),
             isSubtitleToVoice: false,
-            isPro: true
+            isPro: false
         });
     }
     return JSON.stringify(list);
 }
 
-var EMOTION_RULES = [
-    ["[laughs]", /(ha\s*ha|haha|kaka|hê\s*hê|hehe|hô\s*hô|cười phá lên|cười sảng khoái|cười ngất|cười to|cười lớn)/i],
-    ["[chuckles]", /(cười nhẹ|cười khẽ|cười mỉm|khẽ cười|nở nụ cười)/i],
-    ["[sobs]", /(nức nở|khóc nấc|khóc òa|gào khóc|nước mắt tuôn)/i],
-    ["[sighs]", /(thở dài|haizz|hazz|than ôi|hừm\b)/i],
-    ["[shouting]", /(hét lên|gào thét|quát lớn|la hét)/i],
-    ["[whispering]", /(thì thầm|thì thào|nói nhỏ|nói khẽ|hạ giọng)/i],
-    ["[angry]", /(tức giận|phẫn nộ|giận dữ|nổi giận|mắng nhiếc)/i],
-    ["[fearful]", /(sợ hãi|hoảng sợ|kinh hãi|khiếp sợ|hoảng loạn)/i],
-    ["[sad]", /(buồn|đau lòng|xót xa|bi thương|tuyệt vọng|cô đơn)/i],
-    ["[excited]", /(phấn khích|hào hứng|sung sướng|vui mừng)/i],
-    ["[surprised]", /(kinh ngạc|sửng sốt|ngỡ ngàng|bất ngờ)/i]
-];
+/* ============================================================
+ *  Tiện ích xử lý văn bản, cảm xúc & Base64URL / JWT
+ * ============================================================ */
 
-function applyAutoEmotion(text, emotionHint) {
-    var s = (text || "").trim();
-    if (!s) return "";
-    if (/^\[[^\]]+\]/.test(s)) return s;
-
-    for (var i = 0; i < EMOTION_RULES.length; i++) {
-        if (EMOTION_RULES[i][1].test(s)) {
-            return EMOTION_RULES[i][0] + " " + s;
-        }
-    }
-    if (emotionHint) {
-        var tag = emotionHint.indexOf("[") === 0 ? emotionHint : ("[" + emotionHint + "]");
-        return tag + " " + s;
-    }
-    if (/\?\s*["']?\s*$/.test(s)) return "[curious] " + s;
-    if (/!\s*["']?\s*$/.test(s)) return "[excited] " + s;
-    if (/(…|\.\.\.)\s*["']?\s*$/.test(s)) return "[calm] " + s;
-    return "[warm] " + s;
+function stripEmojis(str) {
+    return String(str || "")
+        .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, " ")
+        .replace(/[\u2600-\u27BF\uFE0F]/g, " ")
+        .replace(/[ \t]+/g, " ")
+        .replace(/\n{2,}/g, "\n")
+        .trim();
 }
 
-function resolveApiVoiceName(voiceId) {
-    var clean = (voiceId || "").replace(/^offline_/, "").replace(/^vaxpro_/, "").toLowerCase();
-    for (var i = 0; i < VAX_PRO_RAW.length; i++) {
-        if (VAX_PRO_RAW[i][0].toLowerCase() === clean || VAX_PRO_RAW[i][2].toLowerCase() === clean) {
-            return VAX_PRO_RAW[i][2];
+function resolveVoiceId(voiceId) {
+    var clean = String(voiceId || "")
+        .replace(/^offline_/, "")
+        .replace(/^ttsfree_/, "")
+        .trim();
+    for (var i = 0; i < TTS_FREE_VOICES.length; i++) {
+        if (TTS_FREE_VOICES[i].id.toLowerCase() === clean.toLowerCase()) {
+            return TTS_FREE_VOICES[i].id;
         }
     }
-    return "Daniel";
+    // Cho phép truyền trực tiếp UUID voice hợp lệ
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clean)) {
+        return clean;
+    }
+    return TTS_FREE_VOICES[0].id;
+}
+
+var VALID_EMOTIONS = {
+    neutral: true,
+    calm: true,
+    angry: true,
+    content: true,
+    sad: true
+};
+
+function resolveEmotion(emotionHint) {
+    var raw = String(emotionHint || "").replace(/[\[\]]/g, "").trim().toLowerCase();
+    if (!raw) return "";
+    if (VALID_EMOTIONS[raw]) return raw;
+    if (raw === "happy" || raw === "warm" || raw === "excited" || raw === "laughs" || raw === "chuckles") {
+        return "content";
+    }
+    if (raw === "sobs" || raw === "sighs" || raw === "fearful") {
+        return "sad";
+    }
+    if (raw === "shouting") {
+        return "angry";
+    }
+    if (raw === "whisper" || raw === "whispering") {
+        return "calm";
+    }
+    return "";
+}
+
+function decodeBase64UrlToUtf8(input) {
+    var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    var str = String(input || "").replace(/-/g, "+").replace(/_/g, "/").replace(/\s+/g, "");
+    while (str.length % 4 !== 0) str += "=";
+    var out = "";
+    for (var i = 0; i < str.length; i += 4) {
+        var c1 = chars.indexOf(str.charAt(i));
+        var c2 = chars.indexOf(str.charAt(i + 1));
+        var c3 = str.charAt(i + 2) === "=" ? -1 : chars.indexOf(str.charAt(i + 2));
+        var c4 = str.charAt(i + 3) === "=" ? -1 : chars.indexOf(str.charAt(i + 3));
+        if (c1 < 0 || c2 < 0) break;
+        out += String.fromCharCode((c1 << 2) | (c2 >> 4));
+        if (c3 >= 0) {
+            out += String.fromCharCode(((c2 & 15) << 4) | (c3 >> 2));
+            if (c4 >= 0) {
+                out += String.fromCharCode(((c3 & 3) << 6) | c4);
+            }
+        }
+    }
+    return out;
+}
+
+function parseJwtExp(token) {
+    try {
+        var parts = String(token || "").split(".");
+        if (parts.length < 2) return 0;
+        var payloadStr = decodeBase64UrlToUtf8(parts[1]);
+        var payload = JSON.parse(payloadStr);
+        return payload && typeof payload.exp === "number" ? payload.exp : 0;
+    } catch (e) {
+        return 0;
+    }
+}
+
+/* ============================================================
+ *  Quản lý Token (tự động lấy trực tiếp & cache đến khi còn <= 15s)
+ * ============================================================ */
+
+function requestFreshToken() {
+    var resp = httpRequest(TOKEN_URL, {
+        method: "GET",
+        headers: {
+            "Accept": "application/json",
+            "Cache-Control": "no-store",
+            "User-Agent": DEFAULT_UA
+        },
+        timeoutMs: 15000
+    });
+    if (!resp || !resp.isSuccessful || !resp.body) {
+        return "";
+    }
+    try {
+        var j = JSON.parse(resp.body);
+        return String((j && (j.token || j.api_key || j.key)) || "").trim();
+    } catch (e) {
+        return "";
+    }
+}
+
+function getAccessToken(forceRefresh) {
+    var nowSec = Math.floor(Date.now() / 1000);
+    if (!forceRefresh && _cachedToken && _cachedTokenExp > nowSec + 15) {
+        return _cachedToken;
+    }
+
+    var fresh = requestFreshToken();
+    if (!fresh) return "";
+
+    var exp = parseJwtExp(fresh);
+    _cachedToken = fresh;
+    _cachedTokenExp = exp > nowSec ? exp : (nowSec + 60);
+    return fresh;
+}
+
+function clearCachedToken() {
+    _cachedToken = "";
+    _cachedTokenExp = 0;
+}
+
+/* ============================================================
+ *  Tổng hợp giọng nói (POST /tts/bytes -> MP3 Base64)
+ * ============================================================ */
+
+function requestTtsBytes(token, payloadStr) {
+    return httpRequest(TTS_BYTES_URL, {
+        method: "POST",
+        headers: {
+            "Cartesia-Version": API_VERSION,
+            "Authorization": "Bearer " + token,
+            "Content-Type": "application/json",
+            "Accept": "audio/mpeg",
+            "User-Agent": DEFAULT_UA
+        },
+        body: payloadStr,
+        responseEncoding: "base64",
+        timeoutMs: REQUEST_TIMEOUT_MS
+    });
 }
 
 function synthesize(paramsJson) {
-    var params = JSON.parse(paramsJson || "{}");
-    var textWithEmotion = applyAutoEmotion(params.text || "", params.emotionHint || "");
-    if (!textWithEmotion) return "";
+    var params = {};
+    try { params = JSON.parse(paramsJson || "{}"); } catch (e) {}
 
-    var apiVoice = resolveApiVoiceName(params.voiceId || params.rawVoiceId || "daniel");
-    var url = DIRECT_TTS_API
-        + "?text=" + encodeURIComponent(textWithEmotion)
-        + "&language=vi"
-        + "&voice=" + encodeURIComponent(apiVoice);
+    var cleanText = stripEmojis(params.text || "");
+    if (!cleanText) return "";
 
-    return JSON.stringify({
-        audioUrl: url,
-        format: "mp3",
-        headers: {
-            "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
-            "Referer": "https://soniox.com/text-to-speech/vietnamese",
-            "Accept": "*/*",
-            "Accept-Language": "vi-VN,vi;q=0.9",
-            "Range": "bytes=0-"
+    var voiceId = resolveVoiceId(params.rawVoiceId || params.voiceId || "");
+    var speed = parseFloat(params.rate);
+    if (isNaN(speed)) speed = 1.0;
+    if (speed < 0.6) speed = 0.6;
+    if (speed > 1.5) speed = 1.5;
+
+    var emotion = resolveEmotion(params.emotionHint || "");
+
+    var bodyObj = {
+        model_id: DEFAULT_MODEL,
+        transcript: cleanText,
+        voice: {
+            mode: "id",
+            id: voiceId
+        },
+        language: DEFAULT_LANGUAGE,
+        output_format: {
+            container: "mp3",
+            bit_rate: DEFAULT_BIT_RATE,
+            sample_rate: DEFAULT_SAMPLE_RATE
         }
-    });
+    };
+
+    var genCfg = {};
+    if (Math.abs(speed - 1.0) >= 0.02) {
+        genCfg.speed = Math.round(speed * 100) / 100;
+    }
+    if (emotion) {
+        genCfg.emotion = emotion;
+    }
+    if (genCfg.speed !== undefined || genCfg.emotion !== undefined) {
+        bodyObj.generation_config = genCfg;
+    }
+
+    var payloadStr = JSON.stringify(bodyObj);
+
+    for (var attempt = 0; attempt < 2; attempt++) {
+        var token = getAccessToken(attempt > 0);
+        if (!token) return "";
+
+        var resp = requestTtsBytes(token, payloadStr);
+        if (!resp) return "";
+
+        if (resp.isSuccessful && resp.body && resp.body.length > 200) {
+            return JSON.stringify({
+                audioBase64: resp.body,
+                format: "mp3"
+            });
+        }
+
+        // Hết quota / rate limit -> dừng ngay, không spam retry
+        if (resp.status === 429) {
+            return "";
+        }
+
+        // Token hết hạn hoặc bị từ chối -> xoá cache và thử lấy token mới 1 lần
+        if (resp.status === 401 || resp.status === 403) {
+            clearCachedToken();
+            continue;
+        }
+
+        break;
+    }
+
+    return "";
 }
