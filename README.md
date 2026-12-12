@@ -1,9 +1,6 @@
 # plugins
 
-Danh mục plugin JavaScript. Bản ban đầu ngày **09/12/2026** có **194 plugin**:
-
-- **108** mục trong nhóm `movie`.
-- **86** mục trong nhóm `xfile`.
+Danh mục plugin JavaScript. Bản ban đầu ngày **09/12/2026**
 
 ## Danh mục JSON
 
@@ -55,18 +52,7 @@ Kho chỉ chứa mã plugin và metadata; không bao gồm phim, ảnh nội dun
 
 Plugin có thể phụ thuộc runtime, bridge, website hoặc API riêng. Việc tải được script không đồng nghĩa mọi chức năng đều hoạt động. Chưa kiểm thử toàn bộ nguồn nội dung.
 
-Toàn bộ 194 script đã qua kiểm tra cú pháp mà không thực thi mã tải về. Mã kiểm tra trong inventory áp dụng cho bản công khai sau xử lý; các file văn bản dùng xuống dòng LF.
-
 ## Tác giả và giấy phép
 
 Mã thuộc các tác giả tương ứng. Kho này không tự gán giấy phép mới cho mã bên thứ ba; các thông tin tác giả còn trong mã nguồn được giữ nguyên.
 
-## Tự động cập nhật
-
-Thêm hoặc xoá file `.js` trong `plugins/movie/` hoặc `plugins/xfile/`, rồi commit lên nhánh `main`. GitHub Actions tự tạo lại `plugins.json`, `plugins.movie.json`, `plugins.xfile.json`, inventory và checksum; sau đó commit kết quả bằng tài khoản bot. Sửa metadata trong JS cũng được cập nhật.
-
-Bộ tạo đọc `getManifest()` bằng phân tích tĩnh, không thực thi plugin. Các trường tĩnh như `id`, `name`, `version` được ưu tiên; trường không đọc được giữ giá trị hiện có. Plugin mới không có metadata tĩnh dùng tên file làm ID và tên, phiên bản `1.0.0`. Mỗi plugin phải có ID duy nhất. File sai cú pháp hoặc ID trùng sẽ làm workflow thất bại và giữ nguyên danh mục trước đó.
-
-Xem tiến trình trong tab **Actions → Update plugin catalogs**. Có thể chọn **Run workflow** để cập nhật thủ công. Không cần nhập API key hay tạo token riêng. Danh mục phản ánh thay đổi sau khi workflow chạy thành công.
-
-Chạy tại máy: `npm ci --ignore-scripts`, rồi `npm run catalog`. Trạng thái cần cấu hình của các plugin hiện có được giữ lại; không tự loại bỏ thông tin xác thực trong JS mới tải lên.
