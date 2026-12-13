@@ -1,5 +1,5 @@
 {
-  "snapshotDate": "2026-12-12",
+  "snapshotDate": "2026-12-13",
   "variant": "private",
   "pluginCount": 186,
   "files": [
@@ -167,14 +167,14 @@
     },
     {
       "file": "plugins/movie/film4k.js",
-      "sha256": "7f9b64faa101ca67148282c3fb46201d840326c9cefc5a3e0cdf74b3900f28bd",
-      "bytes": 15483,
+      "sha256": "b7514997311dac8b3eb920867df8ec80191c8191e113001bd947cd6c1b0f160a",
+      "bytes": 17475,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/film5.js",
-      "sha256": "5be72db8f8a4a453228df5be4fac0316317f64032427701d4b53ad613adafbd9",
-      "bytes": 51816,
+      "sha256": "f331e8e805814d88bcdc5557b12e756b3c84dddff4eceb5e92a30bd95d590639",
+      "bytes": 57882,
       "publicCopyChanged": false
     },
     {
@@ -245,8 +245,8 @@
     },
     {
       "file": "plugins/movie/hoathinh3.js",
-      "sha256": "f73849eeb092b8d2e464f4653f5bf648273fe71455c0fbd2ecca3b9fb7c0e6cc",
-      "bytes": 51577,
+      "sha256": "3e7b7041a5e93d6459e2ee28cc533c36cf075441eb99a5bce8134cedac46ecca",
+      "bytes": 52634,
       "publicCopyChanged": false
     },
     {
@@ -329,8 +329,8 @@
     },
     {
       "file": "plugins/movie/phimhdcs.js",
-      "sha256": "38e8bc5d83a43e42a83029a31049ecc005d558fbc71e5cdc9ca3d488f623d02a",
-      "bytes": 81465,
+      "sha256": "b66f014b7ea9e4e9973c8241917f4ce1bc956f2dc018f1df49e2607951006a26",
+      "bytes": 92520,
       "publicCopyChanged": false
     },
     {
@@ -377,8 +377,8 @@
     },
     {
       "file": "plugins/movie/shortaura.js",
-      "sha256": "a2fb40cf8a6c8a87286e64f121e48d080383dabb4f6f839e13a654cd40a2efe0",
-      "bytes": 21776,
+      "sha256": "04c45aabe5dd3a7b62b0a7f44062efe1bbf494be907bc01d7c393d903fb127ab",
+      "bytes": 22749,
       "publicCopyChanged": false
     },
     {
@@ -473,8 +473,8 @@
     },
     {
       "file": "plugins/movie/tvlive.js",
-      "sha256": "8999a2ea5f9a142ff4d35313465ec94d43345af6df502afbeaa1a801cd1e79d2",
-      "bytes": 65239,
+      "sha256": "0bceafe560b65d77e5038c799d60228d323439d0c1fd5b661248481a32e3bab3",
+      "bytes": 67719,
       "publicCopyChanged": false
     },
     {
@@ -533,14 +533,14 @@
     },
     {
       "file": "plugins/movie/vaxgame.js",
-      "sha256": "3e6ad7a15c1edb84aaff61024c9a6465ac924ddd8a08662d4a419d1c62039b08",
-      "bytes": 23069,
+      "sha256": "d6dfbbe9edf0ba78355cf9fd5d0ee2635afff99fbf31a3dd7bc9c74fa870e6a8",
+      "bytes": 27734,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/vaxlive.js",
-      "sha256": "95fbb001f82148c9b9dea2c2497834fbad68886111a3fb492857f36828eb85c3",
-      "bytes": 223257,
+      "sha256": "789a48c383bba00c7f390ee2ab535e246e5c53f3abf0616d7e0e61b2f424d22c",
+      "bytes": 268121,
       "publicCopyChanged": false
     },
     {

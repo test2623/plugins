@@ -8,7 +8,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "phimhdcs",
         "name": "PhimHDCS",
-        "version": "1.2.8",
+        "version": "1.4.1",
         "baseUrl": "https://phimhdcss.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/phimhdcs.png",
         "isEnabled": true,
@@ -28,7 +28,7 @@ function log(msg) {
 function getHomeSections() {
     try { log('PHIMHDCS getHomeSections'); } catch (e) {}
     return JSON.stringify([
-        { slug: 'top-phim-ngay', title: 'Top Phim Ngày [v1.2.8]', type: 'Horizontal', path: 'danh-sach' },
+        { slug: 'top-phim-ngay', title: 'Top Phim Ngày', type: 'Horizontal', path: 'danh-sach' },
         { slug: 'bang-xep-hang', title: 'Phim Đề Cử', type: 'Horizontal', path: 'danh-sach' },
         { slug: 'phim-chieu-rap', title: 'Phim Chiếu Rạp', type: 'Horizontal', path: 'danh-sach' },
         { slug: 'phim-ngan', title: 'Phim Ngắn', type: 'Horizontal', path: 'the-loai' },
@@ -374,6 +374,7 @@ function parseMovieDetail(htmlContent) {
         // =====================================================================
         var servers = [];
         var serverMap = {};
+        var serverDisplayMap = {};
         var serverRawMap = {};
         var serverOrder = [];
         var serverPattern = /<div\s+class="list-episode[^"]*"\s+([^>]*)>([\s\S]*?)<\/div>/gi;
@@ -389,7 +390,9 @@ function parseMovieDetail(htmlContent) {
             var serverName = srvNameRaw
                 .replace(/^z/i, '')
                 .replace(/\s*#\d+$/, '')
+                .replace(/\s+/g, ' ')
                 .trim();
+            var serverKey = serverName.toLowerCase();
 
             var rawEps = [];
             var epPattern = /<a\s+href="([^"]+\/tap-[^"]+)"[^>]*\stitle="([^"]+)"/gi;
@@ -409,17 +412,18 @@ function parseMovieDetail(htmlContent) {
                 rawEps.reverse();
             }
 
-            if (!serverMap[serverName]) {
-                serverMap[serverName] = [];
-                serverRawMap[serverName] = srvNameRaw;
-                serverOrder.push(serverName);
+            if (!serverMap[serverKey]) {
+                serverMap[serverKey] = [];
+                serverDisplayMap[serverKey] = serverName;
+                serverRawMap[serverKey] = srvNameRaw;
+                serverOrder.push(serverKey);
             }
             for (var ei = 0; ei < rawEps.length; ei++) {
                 var isDup = false;
-                for (var si = 0; si < serverMap[serverName].length; si++) {
-                    if (serverMap[serverName][si].name === rawEps[ei].name) { isDup = true; break; }
+                for (var si = 0; si < serverMap[serverKey].length; si++) {
+                    if (serverMap[serverKey][si].name === rawEps[ei].name) { isDup = true; break; }
                 }
-                if (!isDup) serverMap[serverName].push(rawEps[ei]);
+                if (!isDup) serverMap[serverKey].push(rawEps[ei]);
             }
         }
 
@@ -481,8 +485,9 @@ function parseMovieDetail(htmlContent) {
 
         // Dựng servers từ serverMap (sau khi đã bổ sung đầy đủ qua AJAX)
         for (var oi = 0; oi < serverOrder.length; oi++) {
-            var sName = serverOrder[oi];
-            var mergedEps = serverMap[sName] || [];
+            var sKey = serverOrder[oi];
+            var sName = serverDisplayMap[sKey] || sKey;
+            var mergedEps = serverMap[sKey] || [];
             var episodes = [];
             for (var mi = 0; mi < mergedEps.length; mi++) {
                 var ep = mergedEps[mi];
@@ -492,10 +497,10 @@ function parseMovieDetail(htmlContent) {
                     slug: ep.url,
                     ids: [
                         { name: "Tự động", url: ep.url + "|data:server:auto" },
+                        { name: "VSmov", url: ep.url + "|data:server:vsmov" },
                         { name: "StreamXemPhimHD", url: ep.url + "|data:server:hdc" },
                         { name: "Abyss / Hydrax", url: ep.url + "|data:server:abyss" },
-                        { name: "TikTok", url: ep.url + "|data:server:tiktok" },
-                        { name: "Dự phòng (StreamC)", url: ep.url + "|data:server:streamc" }
+                        { name: "TikTok", url: ep.url + "|data:server:tiktok" }
                     ]
                 });
             }
@@ -512,10 +517,10 @@ function parseMovieDetail(htmlContent) {
                     slug: extraUrl,
                     ids: [
                         { name: "Tự động", url: extraUrl + "|data:server:auto" },
+                        { name: "VSmov", url: extraUrl + "|data:server:vsmov" },
                         { name: "StreamXemPhimHD", url: extraUrl + "|data:server:hdc" },
                         { name: "Abyss / Hydrax", url: extraUrl + "|data:server:abyss" },
-                        { name: "TikTok", url: extraUrl + "|data:server:tiktok" },
-                        { name: "Dự phòng (StreamC)", url: extraUrl + "|data:server:streamc" }
+                        { name: "TikTok", url: extraUrl + "|data:server:tiktok" }
                     ]
                 }]
             });
@@ -542,7 +547,7 @@ function parseMovieDetail(htmlContent) {
             country: countries.join(", "),
             director: director,
             casts: actors.join(", "),
-            extra: extraUrl
+            extra: ""
         });
     } catch (error) {
         return "null";
@@ -666,14 +671,16 @@ function _phcsBase64Encode(str) {
     return output;
 }
 
-function _phcsJsonRequest(url, method, body, headers) {
+function _phcsJsonRequest(url, method, body, headers, extraOpts) {
     if (typeof httpRequest !== "function") return "";
     try {
-        var response = httpRequest(url, {
+        var opts = {
             method: method || "GET",
             body: body || undefined,
             headers: headers || { "User-Agent": "Mozilla/5.0", "Accept": "application/json,*/*" }
-        });
+        };
+        if (extraOpts && extraOpts.noCookie) opts.noCookie = true;
+        var response = httpRequest(url, opts);
         if (!response) return "";
         if (response.isSuccessful !== undefined) {
             return response.isSuccessful ? String(response.body || "") : "";
@@ -683,14 +690,17 @@ function _phcsJsonRequest(url, method, body, headers) {
 }
 
 // Gọi request nhưng trả full response (để lấy setCookies)
-function _phcsRawRequest(url, method, body, headers) {
+function _phcsRawRequest(url, method, body, headers, extraOpts) {
     if (typeof httpRequest !== "function") return null;
     try {
-        return httpRequest(url, {
+        var opts = {
             method: method || "GET",
             body: body || undefined,
             headers: headers || { "User-Agent": "Mozilla/5.0", "Accept": "application/json,*/*" }
-        });
+        };
+        if (extraOpts && extraOpts.noCookie) opts.noCookie = true;
+        if (extraOpts && extraOpts.followRedirects === false) opts.followRedirects = false;
+        return httpRequest(url, opts);
     } catch (e) { return null; }
 }
 
@@ -742,6 +752,15 @@ function _phcsAbsolutizeUrl(baseUrl, rel) {
 }
 
 function _phcsRewriteManifestUrls(manifestText, baseUrl) {
+    // Giữ query token của base (vd pw/pg của tiktok) cho URL con nếu con không có query.
+    var baseQ = "";
+    var qm = String(baseUrl || "").match(/\?([^#]*)/);
+    if (qm && qm[1]) baseQ = "?" + qm[1];
+    function abs(u) {
+        var out = _phcsAbsolutizeUrl(baseUrl, u);
+        if (baseQ && out && out.indexOf("?") === -1 && out.indexOf("#") === -1) out += baseQ;
+        return out;
+    }
     var lines = String(manifestText || "").split(/\r?\n/);
     for (var i = 0; i < lines.length; i++) {
         var raw = lines[i].trim();
@@ -749,12 +768,12 @@ function _phcsRewriteManifestUrls(manifestText, baseUrl) {
         if (raw.charAt(0) === "#") {
             if (raw.indexOf('URI="') !== -1) {
                 lines[i] = raw.replace(/URI="([^"]+)"/g, function(_, u) {
-                    return 'URI="' + _phcsAbsolutizeUrl(baseUrl, u) + '"';
+                    return 'URI="' + abs(u) + '"';
                 });
             }
             continue;
         }
-        lines[i] = _phcsAbsolutizeUrl(baseUrl, raw);
+        lines[i] = abs(raw);
     }
     return lines.join("\n");
 }
@@ -829,10 +848,146 @@ function _phcsExtractHdcSubtitlesFromHtml(htmlContent) {
     return subtitles;
 }
 
-function _phcsFetchHdcSubtitlesOnly(hdcUrl) {
+// UA Desktop Chrome cho StreamXemPhimHD (vượt Cloudflare/nginx trên Android OkHttp) + iOS Safari cho TikTok
+var PHCS_DESKTOP_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+var PHCS_IOS_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";
+var _phcsSignedEmbedCache = {};
+
+// Ký URL embed qua /embed-sign.php của phimhdcss.com (có cache chống rate-limit 429)
+function _phcsSignEmbedUrl(rawUrl, pageRef, ua) {
+    if (!rawUrl) return rawUrl;
+    var clean = String(rawUrl).trim();
+    if (/[?&]et=\d+/i.test(clean)) return clean;
+
+    var nowSec = Math.floor(Date.now() / 1000);
+    var cached = _phcsSignedEmbedCache[clean];
+    if (cached && cached.url && (cached.et - nowSec) > 60) {
+        return cached.url;
+    }
+
+    var cleanRef = String(pageRef || "").split("|")[0].trim() || "https://phimhdcss.com/";
+    try {
+        var res = _phcsRawRequest("https://phimhdcss.com/embed-sign.php", "POST", JSON.stringify({ url: clean }), {
+            "User-Agent": ua || PHCS_IOS_UA,
+            "Accept": "application/json, */*",
+            "Content-Type": "application/json",
+            "X-Requested-With": "XMLHttpRequest",
+            "Origin": "https://phimhdcss.com",
+            "Referer": cleanRef
+        });
+        var resStatus = res ? res.status : 0;
+        var resText = res ? String(res.body || "") : "";
+        if (res && res.isSuccessful) {
+            var data = JSON.parse(resText);
+            if (data && data.ok && data.url) {
+                var signedUrl = String(data.url);
+                var et = Number(data.et) || (nowSec + 300);
+                _phcsSignedEmbedCache[clean] = { url: signedUrl, et: et };
+                log("PHIMHDCS_DEBUG [SIGN] OK status=" + resStatus + " target=" + signedUrl.split("?")[0]);
+                return signedUrl;
+            }
+        }
+        log("PHIMHDCS_DEBUG [SIGN] FAIL status=" + resStatus + " body=" + resText.slice(0, 120));
+    } catch (e) {
+        log("PHIMHDCS_DEBUG embed-sign err=" + e);
+    }
+    return clean;
+}
+
+// Giải mã token window.__sxPn (mảng XOR) trong HTML của play.streamxemphimhd.site
+function _phcsExtractSxPn(htmlContent) {
+    if (!htmlContent) return "";
+    var m = String(htmlContent).match(/\[([\d,\s]+)\]\s*,\s*k\s*=\s*(\d+)/);
+    if (!m) return "";
+    try {
+        var nums = m[1].split(",");
+        var k = parseInt(m[2], 10);
+        var out = "";
+        for (var i = 0; i < nums.length; i++) {
+            var n = parseInt(nums[i].trim(), 10);
+            if (!isNaN(n)) out += String.fromCharCode(n ^ k);
+        }
+        return out;
+    } catch (e) {
+        return "";
+    }
+}
+
+// Tính hash FNV-1a 32-bit cho tham số pp của guard_issue.php
+function _phcsComputeSxPp(sxPn, fpRuntime, videoId) {
+    if (!sxPn) return "";
+    var pm = sxPn + "|" + fpRuntime + "|" + String(videoId || "").toLowerCase() + "|sx27";
+    var ph = 2166136261;
+    for (var i = 0; i < pm.length; i++) {
+        ph ^= pm.charCodeAt(i);
+        ph = (ph + (ph << 1) + (ph << 4) + (ph << 7) + (ph << 8) + (ph << 24)) >>> 0;
+    }
+    return ("00000000" + ph.toString(16)).slice(-8);
+}
+
+// Giải mã HLS Decoy (/_sxd/*.ts?_c=...&_s=...&_t=...) sang URL segment thật bằng AES-256-GCM (AppCrypto / _vaCrypto)
+function _phcsDecryptDecoyM3u8(rawText, dk) {
+    if (!rawText || rawText.indexOf("/_sxd/") === -1 || rawText.indexOf("&_t=") === -1 || !dk) return rawText;
+    var nl = rawText.indexOf("\r\n") !== -1 ? "\r\n" : "\n";
+    var lines = rawText.split(/\r?\n/);
+    var wireChunks = [];
+    var segSlots = [];
+    var seedHex = "";
+    for (var i = 0; i < lines.length; i++) {
+        var tr = lines[i].trim();
+        if (!tr || tr.charAt(0) === "#") continue;
+        var m = tr.match(/\/_sxd\/\d+\.ts\?_c=(\d+)&_s=([0-9a-f]{8})&_t=([A-Za-z0-9_-]*)/i);
+        if (!m) return rawText;
+        if (!seedHex) seedHex = m[2];
+        wireChunks.push(m[3]);
+        segSlots.push(i);
+    }
+    var n = wireChunks.length;
+    if (n < 2 || !seedHex) return rawText;
+
+    var perm = new Array(n);
+    for (var p = 0; p < n; p++) perm[p] = p;
+    var s = parseInt(seedHex, 16);
+    for (var idx = n - 1; idx > 0; idx--) {
+        s = (s * 48271) % 2147483647;
+        var j = s % (idx + 1);
+        var tmp = perm[idx];
+        perm[idx] = perm[j];
+        perm[j] = tmp;
+    }
+    var ordered = new Array(n);
+    for (var k = 0; k < n; k++) ordered[perm[k]] = wireChunks[k];
+    var joined = ordered.join("");
+    if (joined.length <= 20) return rawText;
+
+    var ivB64Url = joined.substring(0, 16);
+    var payloadB64Url = joined.substring(16);
+    var plain = "";
+    try {
+        if (typeof AppCrypto !== "undefined" && AppCrypto.decryptAesGcm) {
+            plain = AppCrypto.decryptAesGcm(dk, ivB64Url, payloadB64Url);
+        } else if (typeof _vaCrypto !== "undefined" && _vaCrypto.decryptAesGcm) {
+            plain = _vaCrypto.decryptAesGcm(dk, ivB64Url, payloadB64Url);
+        }
+    } catch (e) {
+        log("PHIMHDCS_DEBUG decryptDecoyM3u8 err=" + e);
+        return rawText;
+    }
+    if (!plain) return rawText;
+    var urls = plain.split("\n");
+    if (urls.length !== n) return rawText;
+    for (var u = 0; u < n; u++) {
+        lines[segSlots[u]] = urls[u];
+    }
+    log("PHIMHDCS_DEBUG HDC decrypted " + n + " decoy /_sxd/ segments");
+    return lines.join(nl);
+}
+
+function _phcsFetchHdcSubtitlesOnly(hdcUrl, pageRef) {
     if (!hdcUrl) return [];
-    var ua = "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
-    var html = _phcsJsonRequest(hdcUrl, "GET", "", {
+    var ua = PHCS_DESKTOP_UA;
+    var signedUrl = _phcsSignEmbedUrl(hdcUrl, pageRef, ua);
+    var html = _phcsJsonRequest(signedUrl, "GET", "", {
         "User-Agent": ua,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
         "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
@@ -845,16 +1000,18 @@ function _phcsFetchHdcSubtitlesOnly(hdcUrl) {
     return _phcsExtractHdcSubtitlesFromHtml(html);
 }
 
-// Dựng fp_runtime theo protocol guard mới (2026): 8 phần, không dùng fp_sid/fp_context
+// Dựng fp_runtime theo protocol guard mới (2026): 8 phần, khớp với PHCS_DESKTOP_UA
 function _phcsBuildFpRuntime(videoId) {
     var now = Date.now();
+    var perfNow = (typeof performance !== "undefined" && performance.now) ? Math.floor(performance.now()) : 0;
+    if (perfNow <= 0) perfNow = 350 + (now % 500);
     var parts = [
         String(now),
         "play.streamxemphimhd.site",
         "/video/" + videoId,
         "1920x1080",
         "vi-VN",
-        String(Math.floor((typeof performance !== "undefined" && performance.now ? performance.now() : 0))),
+        String(perfNow),
         "Win32",
         "0"
     ];
@@ -869,12 +1026,15 @@ function _phcsResolveHdcDirect(hdcUrl, pageRef) {
     if (!videoId) return null;
 
     var origin = "https://play.streamxemphimhd.site";
-    var ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+    var ua = PHCS_DESKTOP_UA;
     var jar = {};
 
-    // Bước 1: Warm GET trang iframe → nhận cookie fireplayer_player + lấy phụ đề
-    var warmRes = _phcsRawRequest(hdcUrl, "GET", "", {
-        "User-Agent": "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+    // Bước 0: Ký link embed qua /embed-sign.php (có cache)
+    var signedHdcUrl = _phcsSignEmbedUrl(hdcUrl, pageRef, ua);
+
+    // Bước 1: Warm GET trang iframe đã ký → nhận cookie fireplayer_player + __sxPn + phụ đề
+    var warmRes = _phcsRawRequest(signedHdcUrl, "GET", "", {
+        "User-Agent": ua,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
         "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
         "Referer": "https://phimhdcss.com/",
@@ -886,22 +1046,29 @@ function _phcsResolveHdcDirect(hdcUrl, pageRef) {
     jar = _phcsExtractCookies(warmRes, jar);
     var warmHtml = warmRes ? String(warmRes.body || "") : "";
     var subtitles = _phcsExtractHdcSubtitlesFromHtml(warmHtml);
+    var sxPn = _phcsExtractSxPn(warmHtml);
+    log("PHIMHDCS_DEBUG [HDC 1/4 Warm] status=" + (warmRes ? warmRes.status : 0) + " len=" + warmHtml.length + " sxPn=" + (sxPn ? sxPn.length : 0) + " subs=" + subtitles.length + " cookie=" + (_phcsCookieHeader(jar) ? "yes" : "no"));
 
-    // Bước 2: Gọi guard_issue.php với fp_runtime (protocol mới) + cookie jar
-    // QUAN TRỌNG: sxd_cap phải = 0 → server trả HLS thật.
-    // Nếu gửi sxd_cap=1 (mô phỏng browser decode decoy) → server trả HLS giả
-    // với segment /_sxd/*.ts luôn 403, native player không phát được.
+    // Bước 2: Gọi guard_issue.php — QUAN TRỌNG:
+    // 1) Dùng PHCS_DESKTOP_UA (qua Cloudflare/nginx ổn định trên Android OkHttp) + giải mã Decoy /_sxd/ bằng AES-GCM từ resp.dk.
+    // 2) Trang iframe có <meta name="referrer" content="no-referrer" /> → KHÔNG gửi header Referer.
+    //    Gắn #referrerpolicy=no-referrer + Accept có image/webp để CoreNetworkModule.kt tự gỡ Referer.
+    // 3) Kèm pn, pp (FNV-1a), X-SX-PN, gpu và sxd_cap=1 (hoặc 0; nếu trả decoy thì _phcsDecryptDecoyM3u8 tự giải).
     var fpRuntime = _phcsBuildFpRuntime(videoId);
+    var sxPp = _phcsComputeSxPp(sxPn, fpRuntime, videoId);
     var guardBody = "t=" + encodeURIComponent(String(Date.now()))
         + "&fp_runtime=" + encodeURIComponent(fpRuntime)
         + "&id=" + encodeURIComponent(videoId)
-        + "&sxd_cap=0";
+        + "&pn=" + encodeURIComponent(sxPn)
+        + "&pp=" + encodeURIComponent(sxPp)
+        + "&sxd_cap=0"
+        + "&gpu=" + encodeURIComponent("ANGLE (Intel, Intel(R) UHD Graphics, OpenGL 4.6)");
 
-    var guardRes = _phcsRawRequest(origin + "/player/guard_issue.php", "POST", guardBody, {
+    var guardHeaders = {
         "User-Agent": ua,
-        "Accept": "application/json, text/javascript, */*; q=0.01",
+        "Accept": "application/json, image/webp, */*; q=0.01",
+        "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
         "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "Referer": hdcUrl,
         "Origin": origin,
         "X-Requested-With": "XMLHttpRequest",
         "X-FP-Runtime": fpRuntime,
@@ -909,27 +1076,36 @@ function _phcsResolveHdcDirect(hdcUrl, pageRef) {
         "Sec-Fetch-Mode": "cors",
         "Sec-Fetch-Site": "same-origin",
         "Cookie": _phcsCookieHeader(jar)
-    });
+    };
+    if (sxPn) guardHeaders["X-SX-PN"] = sxPn;
+
+    var guardRes = _phcsRawRequest(origin + "/player/guard_issue.php#referrerpolicy=no-referrer", "POST", guardBody, guardHeaders, { noCookie: true });
     jar = _phcsExtractCookies(guardRes, jar);
 
     var guardToken = "";
-    try { guardToken = JSON.parse(String(guardRes && guardRes.body || "")).token || ""; } catch (e) {}
+    var decoyKey = "";
+    try {
+        var guardJson = JSON.parse(String(guardRes && guardRes.body || ""));
+        guardToken = guardJson.token || "";
+        decoyKey = guardJson.dk || "";
+    } catch (e) {}
     if (!guardToken) {
-        log("PHIMHDCS_DEBUG HDC guard_issue empty token, subtitles=" + subtitles.length);
+        log("PHIMHDCS_DEBUG [HDC 2/4 Guard] FAIL status=" + (guardRes ? guardRes.status : 0) + " body=" + String(guardRes && guardRes.body || "").slice(0, 140));
         return { subtitlesOnly: true, subtitles: subtitles };
     }
+    log("PHIMHDCS_DEBUG [HDC 2/4 Guard] OK status=" + (guardRes ? guardRes.status : 0) + " hasDk=" + (decoyKey ? "yes" : "no"));
 
-    // Bước 3: Gọi do=getVideo với X-FP-Guard + cookie jar
-    var getVideoUrl = origin + "/player/index.php?data=" + encodeURIComponent(videoId) + "&do=getVideo";
+    // Bước 3: Gọi do=getVideo với X-FP-Guard + cookie jar (KHÔNG gửi Referer)
+    var getVideoUrl = origin + "/player/index.php?data=" + encodeURIComponent(videoId) + "&do=getVideo#referrerpolicy=no-referrer";
     var getVideoBody = "hash=" + encodeURIComponent(videoId)
         + "&r=" + encodeURIComponent("https://phimhdcss.com/")
         + "&fp_guard=" + encodeURIComponent(guardToken);
 
     var videoRes = _phcsRawRequest(getVideoUrl, "POST", getVideoBody, {
         "User-Agent": ua,
-        "Accept": "application/json, text/javascript, */*; q=0.01",
+        "Accept": "application/json, image/webp, */*; q=0.01",
+        "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
         "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-        "Referer": hdcUrl,
         "Origin": origin,
         "X-Requested-With": "XMLHttpRequest",
         "X-FP-Guard": guardToken,
@@ -937,7 +1113,7 @@ function _phcsResolveHdcDirect(hdcUrl, pageRef) {
         "Sec-Fetch-Mode": "cors",
         "Sec-Fetch-Site": "same-origin",
         "Cookie": _phcsCookieHeader(jar)
-    });
+    }, { noCookie: true });
     jar = _phcsExtractCookies(videoRes, jar);
 
     var securedLink = "";
@@ -947,16 +1123,17 @@ function _phcsResolveHdcDirect(hdcUrl, pageRef) {
     } catch (e) {}
 
     if (!securedLink) {
-        log("PHIMHDCS_DEBUG HDC getVideo no securedLink, subtitles=" + subtitles.length);
+        log("PHIMHDCS_DEBUG [HDC 3/4 getVideo] FAIL status=" + (videoRes ? videoRes.status : 0) + " body=" + String(videoRes && videoRes.body || "").slice(0, 140));
         return { subtitlesOnly: true, subtitles: subtitles };
     }
+    log("PHIMHDCS_DEBUG [HDC 3/4 getVideo] OK status=" + (videoRes ? videoRes.status : 0) + " link=" + String(securedLink).slice(0, 80));
 
     var masterUrl = _phcsAbsolutizeUrl(origin, securedLink);
 
     var m3u8Headers = {
         "User-Agent": ua,
-        "Accept": "*/*",
-        "Referer": hdcUrl,
+        "Accept": "*/*, image/webp",
+        "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
         "Origin": origin,
         "Sec-Fetch-Dest": "empty",
         "Sec-Fetch-Mode": "cors",
@@ -965,7 +1142,8 @@ function _phcsResolveHdcDirect(hdcUrl, pageRef) {
     };
 
     // Bước 4: Tải master.m3u8 và variant playlist
-    var masterText = _phcsJsonRequest(masterUrl, "GET", "", m3u8Headers);
+    var masterFetchUrl = masterUrl.indexOf("#") === -1 ? (masterUrl + "#referrerpolicy=no-referrer") : masterUrl;
+    var masterText = _phcsJsonRequest(masterFetchUrl, "GET", "", m3u8Headers, { noCookie: true });
     if (!masterText || masterText.indexOf("#EXTM3U") === -1) {
         return {
             url: masterUrl,
@@ -973,7 +1151,6 @@ function _phcsResolveHdcDirect(hdcUrl, pageRef) {
             mimeType: "application/x-mpegURL",
             headers: {
                 "User-Agent": ua,
-                "Referer": hdcUrl,
                 "Origin": origin
             },
             subtitles: subtitles
@@ -990,9 +1167,31 @@ function _phcsResolveHdcDirect(hdcUrl, pageRef) {
         break;
     }
 
+    // Header sạch cho ExoPlayer (kèm Accept-Encoding: gzip để tránh OkHttpDataSource gửi identity bị chặn trên /pw/)
+    // Header cho player PHẢI khớp header đã lấy manifest (nếu thiếu → segment bị 403 khi seek).
+    var playerHeaders = {
+        "User-Agent": ua,
+        "Accept": "*/*, image/webp",
+        "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
+        "Accept-Encoding": "gzip",
+        "Origin": origin,
+        // CDN mediasegment thường check hotlink bằng Referer (same-origin như player thật).
+        "Referer": origin + "/",
+        "Sec-Fetch-Dest": "empty",
+        "Sec-Fetch-Mode": "cors",
+        "Sec-Fetch-Site": "same-origin"
+    };
+    var cookieStr = _phcsCookieHeader(jar);
+    if (cookieStr) playerHeaders["Cookie"] = cookieStr;
+
     if (variantUrl) {
-        variantText = _phcsJsonRequest(variantUrl, "GET", "", m3u8Headers);
+        var variantFetchUrl = variantUrl.indexOf("#") === -1 ? (variantUrl + "#referrerpolicy=no-referrer") : variantUrl;
+        variantText = _phcsJsonRequest(variantFetchUrl, "GET", "", m3u8Headers, { noCookie: true });
         if (variantText && variantText.indexOf("#EXTM3U") !== -1) {
+            var hadDecoy = variantText.indexOf("/_sxd/") !== -1;
+            variantText = _phcsDecryptDecoyM3u8(variantText, decoyKey);
+            var stillDecoy = variantText.indexOf("/_sxd/") !== -1;
+            log("PHIMHDCS_DEBUG [HDC 4/4 Variant] OK len=" + variantText.length + " hadDecoy=" + hadDecoy + " stillDecoy=" + stillDecoy);
             var rewrittenVariant = _phcsRewriteManifestUrls(variantText, variantUrl);
             var safeVariantUrl = variantUrl.indexOf(".m3u8") !== -1 ? variantUrl : (variantUrl + "#.m3u8");
             return {
@@ -1001,12 +1200,13 @@ function _phcsResolveHdcDirect(hdcUrl, pageRef) {
                 m3u8Content: rewrittenVariant,
                 isEmbed: false,
                 mimeType: "application/x-mpegURL",
-                headers: m3u8Headers,
+                headers: playerHeaders,
                 subtitles: subtitles
             };
         }
     }
 
+    masterText = _phcsDecryptDecoyM3u8(masterText, decoyKey);
     var rewrittenMaster = _phcsRewriteManifestUrls(masterText, masterUrl);
     return {
         url: masterUrl,
@@ -1014,41 +1214,66 @@ function _phcsResolveHdcDirect(hdcUrl, pageRef) {
         m3u8Content: rewrittenMaster,
         isEmbed: false,
         mimeType: "application/x-mpegURL",
-        headers: m3u8Headers,
+        headers: playerHeaders,
         subtitles: subtitles
     };
 }
 
-// Bóc thông tin key & phụ đề VTT rời từ tiktok.phimhdc.com
-var PHCS_TIKTOK_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
+// Bóc thông tin key, cookie tk_eb & phụ đề VTT rời từ tiktok.phimhdc.com
+var PHCS_TIKTOK_UA = PHCS_IOS_UA;
 
-function _phcsResolveTikTokInfo(tiktokUrl) {
+function _phcsResolveTikTokInfo(tiktokUrl, pageRef) {
     if (!tiktokUrl) return null;
     var origin = "https://tiktok.phimhdc.com";
     var ua = PHCS_TIKTOK_UA;
+    var jar = {};
 
-    var embedHtml = _phcsJsonRequest(tiktokUrl, "GET", "", {
+    // Bước 0: Ký URL embed qua /embed-sign.php
+    var signedTkUrl = _phcsSignEmbedUrl(tiktokUrl, pageRef, ua);
+
+    // Bước 1: GET trang embed đã ký để lấy cookie tk_eb + iframe edgeplayer.html
+    var embedRes = _phcsRawRequest(signedTkUrl, "GET", "", {
         "User-Agent": ua,
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Referer": "https://phimhdcss.com/"
+        "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
+        "Referer": "https://phimhdcss.com/",
+        "Sec-Fetch-Dest": "iframe",
+        "Sec-Fetch-Mode": "navigate",
+        "Sec-Fetch-Site": "cross-site"
     });
-    var decodedHtml = String(embedHtml || "").replace(/&amp;/gi, "&");
-    var keyMatch = decodedHtml.match(/edgeplayer\.html[^"']*key=([a-zA-Z0-9_-]+)/i)
-        || decodedHtml.match(/key=([a-zA-Z0-9_-]+)/i)
-        || String(tiktokUrl).match(/\/embed\/([a-zA-Z0-9_-]+)/i);
-    var key = keyMatch ? keyMatch[1] : "";
-    if (!key) return null;
+    jar = _phcsExtractCookies(embedRes, jar);
+    var decodedHtml = String((embedRes && embedRes.body) || "").replace(/&amp;/gi, "&");
 
-    var edgePage = origin + "/edgeplayer.html?pv=22&key=" + encodeURIComponent(key) + "&delivery=proxy";
-    var guardRaw = _phcsJsonRequest(origin + "/api/js-token?name=play_guard&jobId=" + encodeURIComponent(key), "GET", "", {
+    var ifrMatch = decodedHtml.match(/src=["']([^"']*edgeplayer\.html[^"']*)["']/i);
+    var keyMatch = (ifrMatch ? ifrMatch[1].match(/key=([a-zA-Z0-9_-]+)/i) : null)
+        || decodedHtml.match(/edgeplayer\.html[^"']*key=([a-zA-Z0-9_-]+)/i)
+        || decodedHtml.match(/key=([a-zA-Z0-9_-]+)/i);
+    var key = keyMatch ? keyMatch[1] : "";
+    if (!key) {
+        log("PHIMHDCS_DEBUG [TK 1/4 Embed] FAIL status=" + (embedRes ? embedRes.status : 0) + " body=" + decodedHtml.slice(0, 120));
+        return null;
+    }
+    log("PHIMHDCS_DEBUG [TK 1/4 Embed] OK status=" + (embedRes ? embedRes.status : 0) + " key=" + key + " cookie=" + (_phcsCookieHeader(jar) ? "yes" : "no"));
+
+    var edgePage = ifrMatch
+        ? _phcsAbsolutizeUrl(origin, ifrMatch[1])
+        : (origin + "/edgeplayer.html?pv=23&key=" + encodeURIComponent(key) + "&delivery=direct");
+
+    var cookieHdr = _phcsCookieHeader(jar);
+    var guardRes = _phcsRawRequest(origin + "/api/js-token?name=play_guard&jobId=" + encodeURIComponent(key), "GET", "", {
         "User-Agent": ua,
         "Accept": "application/json",
         "Referer": edgePage,
         "Origin": origin,
-        "X-Requested-With": "XMLHttpRequest"
+        "X-Requested-With": "XMLHttpRequest",
+        "Cookie": cookieHdr
     });
+    jar = _phcsExtractCookies(guardRes, jar);
+    cookieHdr = _phcsCookieHeader(jar);
+
     var guard = "";
-    try { guard = JSON.parse(guardRaw).token || ""; } catch (e) {}
+    try { guard = JSON.parse(String(guardRes && guardRes.body || "")).token || ""; } catch (e) {}
+    log("PHIMHDCS_DEBUG [TK 2/4 Guard] status=" + (guardRes ? guardRes.status : 0) + " hasGuard=" + (guard ? "yes" : "no") + (guard ? "" : (" body=" + String(guardRes && guardRes.body || "").slice(0, 100))));
 
     var subtitles = [];
     if (guard) {
@@ -1059,15 +1284,17 @@ function _phcsResolveTikTokInfo(tiktokUrl) {
             "Origin": origin,
             "Sec-Fetch-Dest": "empty",
             "Sec-Fetch-Mode": "cors",
-            "Sec-Fetch-Site": "same-origin"
+            "Sec-Fetch-Site": "same-origin",
+            "Cookie": cookieHdr
         });
         try {
             var subMeta = JSON.parse(subMetaRaw);
+            var vttPg = (subMeta && subMeta.vtt_pg) ? subMeta.vtt_pg : guard;
             var tracks = (subMeta && subMeta.tracks) ? subMeta.tracks : [];
             for (var i = 0; i < tracks.length; i++) {
                 var t = tracks[i];
-                if (!t || !t.id) continue;
-                var vttUrl = origin + "/video/" + encodeURIComponent(key) + "/subtitles/" + encodeURIComponent(t.id) + ".vtt?pg=" + encodeURIComponent(guard) + "&line=84&subenc=0";
+                if (!t || t.id === undefined || t.id === null || t.id === "") continue;
+                var vttUrl = origin + "/video/" + encodeURIComponent(key) + "/subtitles/" + encodeURIComponent(String(t.id)) + ".vtt?pg=" + encodeURIComponent(vttPg) + "&line=84&subenc=0";
                 subtitles.push({
                     lang: String(t.label || t.lang || t.id).trim(),
                     url: vttUrl,
@@ -1082,133 +1309,145 @@ function _phcsResolveTikTokInfo(tiktokUrl) {
         key: key,
         guard: guard,
         edgeUrl: edgePage,
+        cookie: cookieHdr,
         subtitles: subtitles
     };
 }
 
 // Bóc tách direct HLS Master manifest cho ExoPlayer từ tiktok.phimhdc.com
 function _phcsResolveTikTokDirect(tiktokUrl, pageRef) {
-    var info = _phcsResolveTikTokInfo(tiktokUrl);
+    var info = _phcsResolveTikTokInfo(tiktokUrl, pageRef);
     if (!info || !info.key || !info.guard) return null;
 
     var origin = "https://tiktok.phimhdc.com";
     var ua = PHCS_TIKTOK_UA;
-    var postBody = JSON.stringify({ jobId: info.key, delivery: "proxy" });
+    var pw = "pw-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 14);
+    var deliveries = ["direct", "proxy"];
 
-    var resRaw = _phcsJsonRequest(origin + "/api/master-inline", "POST", postBody, {
-        "User-Agent": ua,
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-        "X-Requested-With": "XMLHttpRequest",
-        "X-Play-Guard": info.guard,
-        "Referer": info.edgeUrl,
-        "Origin": origin
-    });
+    for (var di = 0; di < deliveries.length; di++) {
+        var masterUrl = origin + "/video/" + encodeURIComponent(info.key)
+            + "/master.m3u8?delivery=" + deliveries[di]
+            + "&pw=" + encodeURIComponent(pw)
+            + "&pg=" + encodeURIComponent(info.guard);
 
-    try {
-        var resObj = JSON.parse(resRaw);
-        if (resObj && resObj.ok && resObj.manifest && resObj.manifest.indexOf("#EXTM3U") !== -1) {
-            var manifest = resObj.manifest;
-            var rewritten = _phcsRewriteManifestUrls(manifest, origin + "/hls/" + info.key + "/master.m3u8");
+        var reqHeaders = {
+            "User-Agent": ua,
+            "Accept": "*/*",
+            "Referer": info.edgeUrl,
+            "Origin": origin
+        };
+        if (info.cookie) reqHeaders["Cookie"] = info.cookie;
+
+        var manifestRes = _phcsRawRequest(masterUrl, "GET", "", reqHeaders);
+        var manifest = (manifestRes && manifestRes.isSuccessful) ? String(manifestRes.body || "") : "";
+        log("PHIMHDCS_DEBUG [TK 3/4 Master] delivery=" + deliveries[di] + " status=" + (manifestRes ? manifestRes.status : 0) + " hasM3u8=" + (manifest.indexOf("#EXTM3U") !== -1) + (manifest.indexOf("#EXTM3U") === -1 ? (" body=" + String(manifestRes && manifestRes.body || "").slice(0, 100)) : ""));
+        if (manifest && manifest.indexOf("#EXTM3U") !== -1) {
+            var rewritten = _phcsRewriteManifestUrls(manifest, masterUrl);
+            // Khớp header lấy master: thiếu Origin/Cookie dễ bị 403 khi tua/segment.
+            var playerHeaders = {
+                "User-Agent": ua,
+                "Accept": "*/*",
+                "Accept-Encoding": "gzip",
+                "Referer": info.edgeUrl,
+                "Origin": origin
+            };
+            if (info.cookie) playerHeaders["Cookie"] = info.cookie;
             return {
-                url: origin + "/hls/" + info.key + "/master.m3u8",
-                baseUrl: origin + "/hls/" + info.key + "/master.m3u8",
+                url: masterUrl,
+                baseUrl: masterUrl,
                 m3u8Content: rewritten,
                 isEmbed: false,
                 mimeType: "application/x-mpegURL",
-                headers: {
-                    "User-Agent": ua,
-                    "Referer": info.edgeUrl,
-                    "Origin": origin
-                },
+                headers: playerHeaders,
                 subtitles: info.subtitles || []
             };
         }
-    } catch (e) {}
+    }
     return null;
 }
 
-// Giải mã trực tiếp embed.streamc.xyz (học từ nguoncnew_plugin.js)
-function _phcsResolveStreamcDirect(embedUrl, subtitles) {
-    if (!embedUrl || embedUrl.indexOf("streamc.xyz") === -1) return null;
-    var originMatch = String(embedUrl).match(/^https?:\/\/[^\/]+/i);
-    if (!originMatch) return null;
-    var origin = originMatch[0];
-    var ua = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36";
+// Bóc trực tiếp HLS + phụ đề VTT từ VSmov (v*.streamvsmov.com/video/<hash>)
+function _phcsResolveVsmovDirect(vsmovUrl) {
+    if (!vsmovUrl) return null;
+    var originMatch = String(vsmovUrl).match(/^(https?:\/\/[^\/]+)/i);
+    var hashMatch = String(vsmovUrl).match(/\/video\/([a-zA-Z0-9_-]+)/i);
+    if (!originMatch || !hashMatch) return null;
 
-    var bootBody = JSON.stringify({
-        action: "bootstrap",
-        referrer: "https://embed.streamc.xyz/",
-        frame_origins: ["https://embed.streamc.xyz"],
-        request_grant: true,
-        playlist_format: "hls",
-        pretty_url: true,
-        path_chunks: true,
-        bootstrap_format: "json"
-    });
+    var origin = originMatch[1];
+    var videoHash = hashMatch[1];
+    var ua = PHCS_DESKTOP_UA;
 
-    var bootRaw = _phcsJsonRequest(embedUrl, "POST", bootBody, {
+    var res = _phcsRawRequest(vsmovUrl, "GET", "", {
         "User-Agent": ua,
-        "Accept": "application/json",
-        "Content-Type": "application/json",
-        "Origin": origin,
-        "Referer": embedUrl
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "vi-VN,vi;q=0.9,en;q=0.8",
+        "Referer": "https://phimhdcss.com/"
     });
+    var html = (res && res.isSuccessful) ? String(res.body || "") : "";
+    log("PHIMHDCS_DEBUG [VSMOV] status=" + (res ? res.status : 0) + " len=" + html.length + " host=" + origin);
+    if (!html) return null;
 
-    var bootData = null;
-    try { bootData = JSON.parse(bootRaw); } catch (e) {}
-    if (!bootData || bootData.turnstileEnabled) return null;
-
-    var rawPlaylist = (bootData.preissued && bootData.preissued.playlist) ? bootData.preissued.playlist : "";
-    if (!rawPlaylist && bootData.bootstrap) {
-        var requestApi = bootData.api || embedUrl;
-        var issueBody = JSON.stringify({
-            action: "issue",
-            bootstrap: bootData.bootstrap,
-            turnstile_response: "",
-            playlist_format: "hls",
-            pretty_url: true,
-            path_chunks: true,
-            frame_origins: ["https://embed.streamc.xyz"]
-        });
-
-        var issueRaw = _phcsJsonRequest(requestApi, "POST", issueBody, {
-            "User-Agent": ua,
-            "Accept": "application/json",
-            "Content-Type": "application/json",
-            "Origin": origin,
-            "Referer": "https://embed.streamc.xyz/"
-        });
-
-        var issueData = null;
-        try { issueData = JSON.parse(issueRaw); } catch (e) {}
-        if (issueData && issueData.playlist) rawPlaylist = issueData.playlist;
+    var subtitles = [];
+    var subMatch = html.match(/subtitles\s*:\s*(\[[\s\S]*?\])\s*,\s*(?:audios|thumb|linkVast|enableSignedUrl)/i);
+    if (subMatch) {
+        try {
+            var arr = JSON.parse(subMatch[1]);
+            for (var i = 0; i < arr.length; i++) {
+                var s = arr[i];
+                if (!s || !s.url) continue;
+                var subUrl = _phcsAbsolutizeUrl(origin, String(s.url));
+                var code = String(s.code || "").toLowerCase().trim();
+                var langLabel = String(s.name || code || "Phụ đề").trim();
+                if (code === "vie" || code === "vi" || /^vie\b/i.test(langLabel)) langLabel = "Tiếng Việt";
+                else if (code === "eng" || code === "en" || /^eng\b/i.test(langLabel)) langLabel = "English";
+                else if (code === "chi" || code === "zh" || /^chi\b/i.test(langLabel)) langLabel = "Chinese";
+                subtitles.push({
+                    lang: langLabel,
+                    url: subUrl,
+                    mimeType: subUrl.indexOf(".srt") !== -1 ? "application/x-subrip" : "text/vtt",
+                    isAutoTranslated: false
+                });
+            }
+        } catch (e) {}
     }
-    if (!rawPlaylist) return null;
 
-    var playlistUrl = _phcsAbsolutizeUrl(embedUrl, rawPlaylist);
-    var manifestText = _phcsJsonRequest(playlistUrl, "GET", "", {
+    var masterUrl = "";
+    var enableSigned = /enableSignedUrl\s*:\s*true/i.test(html);
+    if (enableSigned) {
+        var signedMatch = html.match(/signedMasterUrl\s*:\s*["']([^"']+)["']/i);
+        if (signedMatch && signedMatch[1]) {
+            masterUrl = _phcsAbsolutizeUrl(origin, signedMatch[1].replace(/\\\//g, "/"));
+        }
+    }
+    if (!masterUrl) {
+        masterUrl = origin + "/stream/" + videoHash + "/master.m3u8";
+    }
+
+    // Kiểm tra nhanh master.m3u8 trả 200 & hợp lệ
+    var checkRes = _phcsRawRequest(masterUrl, "GET", "", {
         "User-Agent": ua,
         "Accept": "*/*",
-        "Origin": origin,
-        "Referer": "https://embed.streamc.xyz/"
+        "Referer": origin + "/",
+        "Origin": origin
     });
-    if (!manifestText || manifestText.indexOf("#EXTM3U") === -1) return null;
+    var checkBody = (checkRes && checkRes.isSuccessful) ? String(checkRes.body || "") : "";
+    log("PHIMHDCS_DEBUG [VSMOV Master] status=" + (checkRes ? checkRes.status : 0) + " hasM3u8=" + (checkBody.indexOf("#EXTM3U") !== -1) + " subs=" + subtitles.length);
+    if (!checkBody || checkBody.indexOf("#EXTM3U") === -1) return null;
 
-    var rewritten = _phcsRewriteManifestUrls(manifestText, playlistUrl);
-    var safePlaylistUrl = playlistUrl.indexOf(".m3u8") !== -1 ? playlistUrl : (playlistUrl + "#.m3u8");
+    var rewritten = _phcsRewriteManifestUrls(checkBody, masterUrl);
     return {
-        url: safePlaylistUrl,
-        baseUrl: playlistUrl,
+        url: masterUrl,
+        baseUrl: masterUrl,
         m3u8Content: rewritten,
         isEmbed: false,
         mimeType: "application/x-mpegURL",
         headers: {
             "User-Agent": ua,
+            "Accept": "*/*",
             "Referer": origin + "/",
             "Origin": origin
         },
-        subtitles: subtitles || []
+        subtitles: subtitles
     };
 }
 
@@ -1222,13 +1461,13 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
         }
         if (!requested && pageUrl) {
             var pl = String(pageUrl).toLowerCase();
-            if (pl.indexOf("server:hdc") !== -1) requested = "server:hdc";
+            if (pl.indexOf("server:vsmov") !== -1) requested = "server:vsmov";
+            else if (pl.indexOf("server:hdc") !== -1) requested = "server:hdc";
             else if (pl.indexOf("server:tiktok") !== -1) requested = "server:tiktok";
-            else if (pl.indexOf("server:streamc") !== -1) requested = "server:streamc";
             else if (pl.indexOf("server:abyss") !== -1) requested = "server:abyss";
             else if (pl.indexOf("server:auto") !== -1) requested = "server:auto";
         }
-        if (!requested) requested = "server:auto";
+        if (!requested || requested === "server:streamc") requested = "server:auto";
 
         log('PHIMHDCS_DEBUG parseDetailResponse requested=' + requested);
 
@@ -1237,11 +1476,11 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
         var salt = decoded.salt;
 
         if (oxData) {
-            // Phân loại tất cả server URLs
+            // Phân loại tất cả server URLs (đã bỏ nguồn StreamC)
+            var vsmovCandidate = null;
             var tiktokCandidate = null;
             var hdcCandidate = null;
             var directCandidate = null;
-            var streamcCandidate = null;
             var otherCandidate = null;
 
             for (var k in oxData) {
@@ -1259,12 +1498,15 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
 
                     log('PHIMHDCS_DEBUG server [' + k + ']: ' + candidateUrl);
 
-                    if (candidateUrl.indexOf("tiktok") !== -1 || candidateUrl.indexOf("tk.") !== -1) {
+                    if (candidateUrl.indexOf("streamc.xyz") !== -1) {
+                        // Bỏ hoàn toàn nguồn StreamC (NguonC)
+                        continue;
+                    } else if (candidateUrl.indexOf("streamvsmov") !== -1 || candidateUrl.indexOf("vsmov.com") !== -1) {
+                        if (!vsmovCandidate) vsmovCandidate = { id: k, url: candidateUrl };
+                    } else if (candidateUrl.indexOf("tiktok") !== -1 || candidateUrl.indexOf("tk.") !== -1) {
                         if (!tiktokCandidate) tiktokCandidate = { id: k, url: candidateUrl };
                     } else if (candidateUrl.indexOf("streamxemphimhd") !== -1) {
                         if (!hdcCandidate) hdcCandidate = { id: k, url: candidateUrl };
-                    } else if (candidateUrl.indexOf("streamc.xyz") !== -1) {
-                        if (!streamcCandidate) streamcCandidate = { id: k, url: candidateUrl };
                     } else if (candidateUrl.indexOf("abyssplayer.com") !== -1 || candidateUrl.indexOf("abysscdn.com") !== -1 || candidateUrl.indexOf("hydrax") !== -1) {
                         // Chuyển link Abyss thành dạng https://abysscdn.com/?v=<id> để native giải mã được ngay
                         var abyssVid = candidateUrl.replace(/^https?:\/\/(?:player\.)?abyssplayer\.com\/(?:[^\?#]*\/)?/i, "")
@@ -1280,42 +1522,20 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
                 }
             }
 
-            // 1. Nếu có link trực tiếp KVP (.m3u8 / .mp4) và user chọn auto
-            if (directCandidate && (requested === "server:auto" || (!hdcCandidate && !tiktokCandidate && !streamcCandidate))) {
-                var dUrl = directCandidate.url;
-                var extraSubs = hdcCandidate ? _phcsFetchHdcSubtitlesOnly(hdcCandidate.url) : [];
-                return JSON.stringify({
-                    url: dUrl,
-                    isEmbed: false,
-                    mimeType: dUrl.indexOf(".mp4") !== -1 ? "video/mp4" : "application/x-mpegURL",
-                    headers: {
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-                        "Referer": "https://phimhdcss.com/"
-                    },
-                    subtitles: extraSubs
-                });
+            // 1. Ưu tiên số 1: VSmov (server:vsmov hoặc server:auto) — 1080p, có phụ đề rời, tua mượt không bị playback_window
+            if (vsmovCandidate && (requested === "server:vsmov" || requested === "server:auto")) {
+                var vsmovResolved = _phcsResolveVsmovDirect(vsmovCandidate.url);
+                if (vsmovResolved && vsmovResolved.url) {
+                    log("PHIMHDCS_DEBUG VSmov direct HLS resolved, subtitles=" + (vsmovResolved.subtitles ? vsmovResolved.subtitles.length : 0));
+                    return JSON.stringify(vsmovResolved);
+                }
             }
 
-            // 2. Nếu user chọn Dự phòng (StreamC)
-            if (requested === "server:streamc" && streamcCandidate) {
-                var scSubs = hdcCandidate ? _phcsFetchHdcSubtitlesOnly(hdcCandidate.url) : [];
-                if (scSubs.length === 0 && tiktokCandidate) {
-                    var tkResForSub = _phcsResolveTikTokInfo(tiktokCandidate.url);
-                    if (tkResForSub && tkResForSub.subtitles) scSubs = _phcsMergeSubtitles(scSubs, tkResForSub.subtitles);
-                }
-                var streamcDirect = _phcsResolveStreamcDirect(streamcCandidate.url, scSubs);
-                if (streamcDirect && streamcDirect.url) {
-                    log("PHIMHDCS_DEBUG StreamC resolved direct HLS with " + scSubs.length + " subtitles");
-                    return JSON.stringify(streamcDirect);
-                }
-                return JSON.stringify({ url: "", isEmbed: false, headers: {}, subtitles: scSubs });
-            }
-
-            // 2.1 Nếu user chọn Abyss / Hydrax
+            // 2. Nếu user chọn Abyss / Hydrax
             if (requested === "server:abyss" && otherCandidate && otherCandidate.isAbyss) {
-                var abSubs = hdcCandidate ? _phcsFetchHdcSubtitlesOnly(hdcCandidate.url) : [];
+                var abSubs = hdcCandidate ? _phcsFetchHdcSubtitlesOnly(hdcCandidate.url, pageUrl) : [];
                 if (abSubs.length === 0 && tiktokCandidate) {
-                    var tkResForAb = _phcsResolveTikTokInfo(tiktokCandidate.url);
+                    var tkResForAb = _phcsResolveTikTokInfo(tiktokCandidate.url, pageUrl);
                     if (tkResForAb && tkResForAb.subtitles) abSubs = _phcsMergeSubtitles(abSubs, tkResForAb.subtitles);
                 }
                 log("PHIMHDCS_DEBUG Abyss server chosen: " + otherCandidate.url);
@@ -1340,11 +1560,11 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
                     log("PHIMHDCS_DEBUG TikTok mode -> resolved direct HLS manifest for ExoPlayer");
                     return JSON.stringify(tkDirect);
                 }
-                tkInfo = _phcsResolveTikTokInfo(tiktokCandidate.url);
+                tkInfo = _phcsResolveTikTokInfo(tiktokCandidate.url, pageUrl);
                 if (tkInfo && tkInfo.subtitles) {
                     sharedSubtitles = _phcsMergeSubtitles(sharedSubtitles, tkInfo.subtitles);
                 }
-                // Thử lấy stream từ HDC hoặc StreamC hoặc Abyss kết hợp với phụ đề TikTok
+                // Thử lấy stream từ HDC hoặc Abyss kết hợp với phụ đề TikTok
                 if (hdcCandidate) {
                     var hdcForTk = _phcsResolveHdcDirect(hdcCandidate.url, pageUrl);
                     if (hdcForTk && hdcForTk.url && !hdcForTk.subtitlesOnly) {
@@ -1354,13 +1574,6 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
                     }
                     if (hdcForTk && hdcForTk.subtitles) {
                         sharedSubtitles = _phcsMergeSubtitles(hdcForTk.subtitles, sharedSubtitles);
-                    }
-                }
-                if (streamcCandidate) {
-                    var scForTk = _phcsResolveStreamcDirect(streamcCandidate.url, sharedSubtitles);
-                    if (scForTk && scForTk.url) {
-                        log("PHIMHDCS_DEBUG TikTok mode -> resolved playable HLS via StreamC + TikTok subtitles (" + sharedSubtitles.length + ")");
-                        return JSON.stringify(scForTk);
                     }
                 }
                 if (otherCandidate && otherCandidate.isAbyss) {
@@ -1391,7 +1604,7 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
                 });
             }
 
-            // 4. Luồng chính: StreamXemPhimHD (server:auto hoặc server:hdc) -> TikTok direct HLS -> StreamC -> Abyss direct -> WebView
+            // 4. Luồng chính: StreamXemPhimHD (server:auto hoặc server:hdc) -> TikTok direct HLS -> Abyss direct -> WebView
             if (hdcCandidate) {
                 var hdcResolved = _phcsResolveHdcDirect(hdcCandidate.url, pageUrl);
                 if (hdcResolved) {
@@ -1401,7 +1614,7 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
                     if (hdcResolved.url && !hdcResolved.subtitlesOnly) {
                         // Bổ sung thêm phụ đề từ TikTok nếu HDC chưa có phụ đề
                         if (sharedSubtitles.length === 0 && tiktokCandidate) {
-                            var tkSubInfo = _phcsResolveTikTokInfo(tiktokCandidate.url);
+                            var tkSubInfo = _phcsResolveTikTokInfo(tiktokCandidate.url, pageUrl);
                             if (tkSubInfo && tkSubInfo.subtitles) {
                                 sharedSubtitles = _phcsMergeSubtitles(sharedSubtitles, tkSubInfo.subtitles);
                             }
@@ -1414,7 +1627,9 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
             }
 
             // Nếu HDC không có hoặc chỉ có phụ đề: Ưu tiên bóc trực tiếp HLS manifest từ server chính TikTok
+            var triedTikTok = false;
             if (tiktokCandidate) {
+                triedTikTok = true;
                 var tkDirectAuto = _phcsResolveTikTokDirect(tiktokCandidate.url, pageUrl);
                 if (tkDirectAuto && tkDirectAuto.url) {
                     if (sharedSubtitles.length > 0) {
@@ -1425,20 +1640,11 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
                 }
             }
 
-            // Nếu HDC chưa lấy được hoặc chỉ có TikTok/StreamC: lấy thêm phụ đề từ TikTok nếu có
-            if (sharedSubtitles.length === 0 && tiktokCandidate) {
-                tkInfo = tkInfo || _phcsResolveTikTokInfo(tiktokCandidate.url);
+            // Nếu HDC chưa lấy được và chưa thử TikTok: lấy thêm phụ đề từ TikTok nếu có
+            if (sharedSubtitles.length === 0 && tiktokCandidate && !triedTikTok) {
+                tkInfo = tkInfo || _phcsResolveTikTokInfo(tiktokCandidate.url, pageUrl);
                 if (tkInfo && tkInfo.subtitles) {
                     sharedSubtitles = _phcsMergeSubtitles(sharedSubtitles, tkInfo.subtitles);
-                }
-            }
-
-            // Fallback sang StreamC (NguonC) trực tiếp kèm phụ đề rời đã bóc từ HDC/TikTok
-            if (streamcCandidate) {
-                var scResolved = _phcsResolveStreamcDirect(streamcCandidate.url, sharedSubtitles);
-                if (scResolved && scResolved.url) {
-                    log("PHIMHDCS_DEBUG Fallback to StreamC direct HLS succeeded, subtitles=" + sharedSubtitles.length);
-                    return JSON.stringify(scResolved);
                 }
             }
 
@@ -1452,6 +1658,21 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
                     headers: {
                         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
                         "Referer": "https://abysscdn.com/"
+                    },
+                    subtitles: sharedSubtitles
+                });
+            }
+
+            // Fallback cuối sang link trực tiếp KVP (.m3u8/.mp4) nếu các server có phụ đề đều lỗi
+            if (directCandidate && directCandidate.url) {
+                log("PHIMHDCS_DEBUG Fallback to direct KVP stream (" + directCandidate.url + ")");
+                return JSON.stringify({
+                    url: directCandidate.url,
+                    isEmbed: false,
+                    mimeType: directCandidate.url.indexOf(".mp4") !== -1 ? "video/mp4" : "application/x-mpegURL",
+                    headers: {
+                        "User-Agent": PHCS_DESKTOP_UA,
+                        "Referer": "https://phimhdcss.com/"
                     },
                     subtitles: sharedSubtitles
                 });
@@ -1487,17 +1708,11 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
         if (iframeMatch) {
             var embedUrl = iframeMatch[1];
             if (embedUrl.indexOf('//') === 0) embedUrl = "https:" + embedUrl;
-            if (embedUrl && embedUrl !== pageUrl && embedUrl.length > 5) {
+            if (embedUrl && embedUrl !== pageUrl && embedUrl.length > 5 && embedUrl.indexOf("streamc.xyz") === -1) {
                 if (embedUrl.indexOf("streamxemphimhd") !== -1) {
                     var iframeHdc = _phcsResolveHdcDirect(embedUrl, pageUrl);
                     if (iframeHdc && iframeHdc.url && !iframeHdc.subtitlesOnly) {
                         return JSON.stringify(iframeHdc);
-                    }
-                }
-                if (embedUrl.indexOf("streamc.xyz") !== -1) {
-                    var iframeSc = _phcsResolveStreamcDirect(embedUrl, []);
-                    if (iframeSc && iframeSc.url) {
-                        return JSON.stringify(iframeSc);
                     }
                 }
                 return JSON.stringify({
@@ -1529,6 +1744,14 @@ function parseEmbedResponse(htmlContent, url, datasend) {
     try {
         log("parseEmbedResponse url: " + url);
 
+        // --- VSMOV ---
+        if (url && (url.indexOf("streamvsmov") !== -1 || url.indexOf("vsmov.com") !== -1)) {
+            var vsmovEmb = _phcsResolveVsmovDirect(url);
+            if (vsmovEmb && vsmovEmb.url) {
+                return JSON.stringify(vsmovEmb);
+            }
+        }
+
         // --- STREAMXEMPHIMHD ---
         if (url && url.indexOf("streamxemphimhd") !== -1 && url.indexOf("/video/") !== -1) {
             var hdcDirect = _phcsResolveHdcDirect(url, "https://phimhdcss.com/");
@@ -1537,18 +1760,14 @@ function parseEmbedResponse(htmlContent, url, datasend) {
             }
         }
 
-        // --- STREAMC.XYZ ---
-        if (url && url.indexOf("streamc.xyz") !== -1) {
-            var scDirect = _phcsResolveStreamcDirect(url, []);
-            if (scDirect && scDirect.url) {
-                return JSON.stringify(scDirect);
-            }
-        }
-
         // --- TIKTOK EMBED ---
         if (url && url.indexOf("tiktok.phimhdc") !== -1) {
             log("parseEmbedResponse: TikTok embed");
-            var tkInfo = _phcsResolveTikTokInfo(url);
+            var tkDirectEmb = _phcsResolveTikTokDirect(url, "https://phimhdcss.com/");
+            if (tkDirectEmb && tkDirectEmb.url) {
+                return JSON.stringify(tkDirectEmb);
+            }
+            var tkInfo = _phcsResolveTikTokInfo(url, "https://phimhdcss.com/");
             if (tkInfo && tkInfo.edgeUrl) {
                 return JSON.stringify({
                     url: tkInfo.edgeUrl,

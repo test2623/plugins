@@ -1,6 +1,7 @@
 // =============================================================================
-// Hoạt Hình 3 [ANIME] — Plugin VAAPP / VAX Player
-// Kho anime tổng hợp, tự động cập nhật token VIP qua Worker.
+// Film 5 DRM [MOVIE] — Plugin VAAPP / VAX Player
+// Biến thể của film5: HỖ TRỢ Widevine (Sigma DRM) khi native đã bật DRM.
+// Nếu native chưa hỗ trợ DRM -> tự fallback chặn như film5 gốc (không đổi hành vi cũ).
 // =============================================================================
 
 // =============================================================================
@@ -20,8 +21,50 @@ var DEVICE = "web(version:19.3.0)";
 var popup_html = "";
 var UA = "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 
+// =============================================================================
+// DRM CAPABILITY
+// Native (ExoPlayer) phải set window.__VAX_DRM_SUPPORTED__ = true SAU KHI
+// đã implement MediaDrmCallback. Khi đó plugin sẽ trả drmType/licenseUrl/drmHeaders
+// thay vì chặn phim bản quyền. Mặc định false -> giữ hành vi an toàn như film5 gốc.
+// =============================================================================
+// QuickJS KHÔNG có `window` — chỉ có globalThis. Phải check cả 3 nơi.
+/* ⚠️ QUAN TRỌNG: probe Widevine của WebView là ASYNC. Plugin được load trước khi
+   probe resolve xong → nếu chốt cờ 1 lần lúc load sẽ luôn false.
+   Vì vậy dùng HÀM kiểm tra lại mỗi lần cần, không dùng biến tĩnh. */
+function _checkDrmSupported() {
+    try {
+        if (typeof globalThis !== "undefined" && globalThis.__VAX_DRM_SUPPORTED__ === true) return "globalThis.__VAX_DRM_SUPPORTED__";
+        if (typeof globalThis !== "undefined" && globalThis.__VAX_EXO_DRM__ === true) return "globalThis.__VAX_EXO_DRM__";
+        if (typeof __VAX_DRM_SUPPORTED__ !== "undefined" && __VAX_DRM_SUPPORTED__ === true) return "bare __VAX_DRM_SUPPORTED__";
+        if (typeof __VAX_EXO_DRM__ !== "undefined" && __VAX_EXO_DRM__ === true) return "bare __VAX_EXO_DRM__";
+        if (typeof window !== "undefined" && (window.__VAX_DRM_SUPPORTED__ === true || window.__VAX_EXO_DRM__ === true)) return "window";
+    } catch (e) {}
+    return "";
+}
+/* Giữ biến cho tương thích code cũ (chỉ là snapshot lúc load) */
+var DRM_SUPPORTED = !!_checkDrmSupported();
+function drmLog(m) { try { console.log("[film5drm] " + m); } catch (e) {} }
+drmLog("DRM_SUPPORTED(snapshot lúc load)=" + DRM_SUPPORTED + " — sẽ kiểm tra lại mỗi lần dùng");
+
+// Lấy cặp (url, mime) tốt nhất cho phim DRM: ưu tiên DASH, rồi HLS.
+function pickDrmStream(d) {
+    var dash = d.url_dash_drm || d.url_dash_drm_h265 || d.url_dash_drm_av1 ||
+               d.url_dash_drm_h265_hdr_10 || d.url_dash_drm_vp9 || "";
+    if (dash) return { url: dash, mime: "application/dash+xml" };
+    var hls = d.url_hls_drm || d.url_hls_drm_h265 || d.url_hls_drm_av1 ||
+              d.url_hls_drm_h265_hdr_10 || d.url_hls_drm_vp9 || "";
+    if (hls) return { url: hls, mime: "application/x-mpegURL" };
+    // fallback: field url/url_hls_h265 đôi khi trỏ thẳng vào path -drm-
+    var direct = d.url || d.url_hls_h265 || d.url_dash_h265 || "";
+    if (direct) {
+        return { url: direct, mime: /\.mpd(\?|$)/i.test(direct) ? "application/dash+xml" : "application/x-mpegURL" };
+    }
+    return null;
+}
+
 // Token đang dùng trong RAM (mỗi phiên). Không lưu bền — lấy lại từ Worker khi cần.
 var AUTH_TOKEN = "";
+var _vodAppIds = {};
 // Đánh dấu token đã được kiểm tra sống trong phiên này chưa
 var _tokenChecked = false;
 
@@ -286,12 +329,12 @@ function getManifest() {
     try {
         return JSON.stringify({
             "id": "film5",
-            "name": "Film 5 [MOVIE]",
-            "version": "1.0.3",
+            "name": "Film 5 DRM [MOVIE]",
+            "version": "1.0",
             "author": "aokillgtv",
-            "info": "Kho phim tổng hợp. Xem thuyết minh và vietsub siêu hay. Server siêu nhanh và mượt. Tuy nhiên vài phim bị đánh bản quyền không xem được, bạn lưu ý cái này.",
+            "info": "Toàn bộ kho Galaxy Play trên FPT; đã mở khoá ẩn/blacklist. Hỗ trợ Widevine/Sigma.",
             "baseUrl": WEB,
-            "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/film5.png",
+            "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon/film5.png",
             "isEnabled": true,
             "isAdult": false,
             "adblock": false,
@@ -303,7 +346,7 @@ function getManifest() {
         });
     } catch (e) {
         return JSON.stringify({
-            "id": "loifilm5", "name": "Film 5 bị lỗi", "version": "1.0",
+            "id": "loifilm5drm", "name": "Film 5 DRM bị lỗi", "version": "1.1",
             "info": "Lỗi khởi tạo: " + e, "baseUrl": WEB, "isEnabled": true,
             "type": "MOVIE", "playerType": "embedtoexoplay"
         });
@@ -317,28 +360,24 @@ function getManifest() {
 // =============================================================================
 // 2 NGUỒN: Phim Bộ (series) + Phim Lẻ (phim_le)
 // =============================================================================
-var PAGE_SERIES = "6a28e2611bd34e6814d33f1c";   // trang phim bộ
-var PAGE_GALAXY = "6a28e2611bd34e6814d33f2f";   // trang Galaxy Play
+var PAGE_GALAXY = "6a28e2611bd34e6814d33f2f";
+var GALAXY_TOTAL = { id: "6627f4d78ab1b901f008e34f", page: PAGE_GALAXY };
 
-var SERIES_TOTAL = { id: "560e365717dc1310a164d2c4", page: PAGE_SERIES };  // ~639 phim bộ
-var GALAXY_TOTAL = { id: "6627f4d78ab1b901f008e34f", page: PAGE_GALAXY };  // ~544 galaxy (không DRM)
-
-var HOME_BLOCKS = [
-    { id: "560e365717dc1310a164d2c4", src: "ser", type: "highlight", title: "Phim Bộ Hay" },
-    { id: "6a3e2000fad62b23dc0b535a", src: "ser", type: "highlight", title: "Phim Bộ Nhật Bản" },
-    { id: "63631a652089bd04b9e70d0b", src: "ser", type: "highlight", title: "TVB Hay" },
-    { id: "6627f4d78ab1b901f008e34f", src: "gal", type: "highlight", title: "Nổi Bật" },
-    { id: "662224b7c6b18200f3cd6df4", src: "gal", type: "highlight", title: "Bom Tấn Phòng Vé" }
+var GALAXY_BLOCKS = [
+    { id: "6627f4d78ab1b901f008e34f", title: "Nổi Bật Galaxy" },
+    { id: "6abf5f5b1868a4a912682635", title: "Đại Tiệc Giải Trí Tại Gia" },
+    { id: "6ae2b096cf613943f5f125b2", title: "Câu Lạc Bộ Trăm Tỷ" },
+    { id: "662224a4c6b18200f0cd6e00", title: "Phim Việt Không Thể Bỏ Lỡ" },
+    { id: "662224b7c6b18200f3cd6df4", title: "Bom Tấn Phòng Vé" },
+    { id: "662224c68ab1b900f108e352", title: "Điện Ảnh Châu Á Hay Nhất" },
+    { id: "662224dd8ab1b900f408e358", title: "Thế Giới Phim Hollywood" },
+    { id: "6a0c2e0d02d562a52ea43354", title: "Phim Bộ Việt Nam Chọn Lọc" },
+    { id: "6a0c2e8645186f833206a2a5", title: "Phim Bộ Châu Á Đặc Sắc" },
+    { id: "6a0c30125412da1be300c1c8", title: "Chu Du Thế Giới Anime" },
+    { id: "6a687b5046fcf938cfdb1ee9", title: "Phim Galaxy Play Độc Quyền" },
+    { id: "6a0c3175fed7c968bca872a3", title: "Galaxy Originals" }
 ];
 
-var SERIES_GENRES = [
-    { name: "Phim Bộ Hoa Ngữ", id: "5575463917dc1321ec85876f" },
-    { name: "Phim Bộ Hàn Quốc", id: "5575463017dc1321eb858658" },
-    { name: "Phim Bộ Việt Nam", id: "5575464417dc1321ee858668" },
-    { name: "Phim Bộ Âu Mỹ", id: "5e7af58e2089bd0c08e103bf" },
-    { name: "Phim Bộ Thái Lan", id: "5575467117dc1321ec858771" },
-    { name: "Phim Bộ Nhật Bản", id: "62f242c42089bd004bea67a3" }
-];
 var GALAXY_GENRES = [
     { name: "Hành Động", id: "657aa9aa9297b6005cdfd013" },
     { name: "Phim Việt", id: "657aaaf6646e59005e0e302e" },
@@ -354,23 +393,20 @@ var GALAXY_GENRES = [
 ];
 
 function getHomeSections() {
-    try { console.log("[film5] >>> getHomeSections() được gọi"); } catch (e) {}
     var arr = [];
-    for (var i = 0; i < HOME_BLOCKS.length; i++) {
-        var b = HOME_BLOCKS[i];
-        arr.push({ slug: b.src + "blk:" + b.id + "|data:" + b.type, title: b.title, type: "Horizontal", path: "movie" });
+    for (var i = 0; i < GALAXY_BLOCKS.length; i++) {
+        var b = GALAXY_BLOCKS[i];
+        arr.push({ slug: "galblk:" + b.id + "|data:highlight", title: b.title, type: "Horizontal", path: "movie" });
     }
-    arr.push({ slug: "all", title: "📚 Tất Cả Phim", type: "Grid", path: "movie" });
+    arr.push({ slug: "all", title: "🎬 Tất Cả Phim Galaxy", type: "Grid", path: "movie" });
     return JSON.stringify(arr);
 }
 
 function getPrimaryCategories() {
     var arr = [];
-    for (var k = 0; k < HOME_BLOCKS.length; k++) arr.push({ name: HOME_BLOCKS[k].title, slug: HOME_BLOCKS[k].src + "blk:" + HOME_BLOCKS[k].id + "|data:" + HOME_BLOCKS[k].type });
-    for (var i = 0; i < SERIES_GENRES.length; i++) arr.push({ name: "📁 " + SERIES_GENRES[i].name, slug: "ser:cat:" + SERIES_GENRES[i].id });
+    for (var i = 0; i < GALAXY_BLOCKS.length; i++) arr.push({ name: GALAXY_BLOCKS[i].title, slug: "galblk:" + GALAXY_BLOCKS[i].id + "|data:highlight" });
     for (var j = 0; j < GALAXY_GENRES.length; j++) arr.push({ name: "📁 " + GALAXY_GENRES[j].name, slug: "gal:cat:" + GALAXY_GENRES[j].id });
-    arr.push({ name: "🎬 Tất Cả Phim (Galaxy)", slug: "all" });
-    arr.push({ name: "📺 Tất Cả Phim Bộ", slug: "serblk:" + SERIES_TOTAL.id + "|data:highlight" });
+    arr.push({ name: "🎬 Tất Cả Phim Galaxy", slug: "all" });
     return JSON.stringify(arr);
 }
 
@@ -401,42 +437,32 @@ function parseCategoriesResponse(html, apiUrl) {
 function parseSlug(slug) {
     slug = String(slug || "");
     if (slug === "all") return { kind: "all" };
-    var src = "gal";
-    if (slug.indexOf("ser") === 0) { src = "ser"; slug = slug.substring(3); }
-    else if (slug.indexOf("gal") === 0) { src = "gal"; slug = slug.substring(3); }
-    else if (slug.indexOf("le") === 0) { src = "gal"; slug = slug.substring(2); }
-    if (slug.indexOf(":cat:") === 0) {
-        return { kind: "cat", src: src, id: slug.substring(5) };
-    }
+    if (slug.indexOf("gal") === 0) slug = slug.substring(3);
+    if (slug.indexOf(":cat:") === 0) return { kind: "cat", id: slug.substring(5) };
     if (slug.indexOf("blk:") === 0) {
         var sp = slug.substring(4).split("|");
         var type = "highlight";
         if (sp[1]) type = sp[1].replace(/^data:/, "");
-        return { kind: "block", src: src, id: sp[0], type: type };
+        return { kind: "block", id: sp[0], type: type };
     }
     return { kind: "all" };
 }
 
-function pageIdOf(src) { return src === "ser" ? PAGE_SERIES : PAGE_GALAXY; }
-
 function getUrlList(slug, filtersJson) {
-    try { console.log("[film5] >>> getUrlList() slug=" + slug + " filters=" + filtersJson); } catch (e) {}
     var f = {};
     try { f = JSON.parse(filtersJson || "{}"); } catch (e) {}
     var page = parseInt(f.page, 10) || 1;
     var info = parseSlug(slug);
-
     if (info.kind === "cat") {
         return buildUrl("navigation/block/category_vod/" + info.id, {
-            page_id: pageIdOf(info.src), page: page, page_size: 50, block_type: "category_vod"
+            page_id: PAGE_GALAXY, page: page, page_size: 50, block_type: "category_vod"
         });
     }
     if (info.kind === "block") {
         return buildUrl("navigation/block/" + info.type + "/" + info.id, {
-            page_id: pageIdOf(info.src), page: page, page_size: 50, block_type: info.type
+            page_id: PAGE_GALAXY, page: page, page_size: 50, block_type: info.type
         });
     }
-    // all → tổng kho Galaxy (Grid cuối), phân trang đầy đủ
     return buildUrl("navigation/block/highlight/" + GALAXY_TOTAL.id, {
         page_id: PAGE_GALAXY, page: page, page_size: 50, block_type: "highlight"
     });
@@ -516,7 +542,7 @@ var _blacklistTs = 0;
 var _blacklistReported = {};  // đã báo trong phiên (tránh spam)
 
 function getBlacklist() {
-    // cache 5 phút
+    return {};
     if (_blacklist && (Date.now() - _blacklistTs) < 5 * 60 * 1000) return _blacklist;
     var map = {};
     try {
@@ -541,6 +567,7 @@ function isBlacklisted(id) {
 
 // Báo 1 phim vào blacklist (chỉ 1 lần/phiên)
 function reportBlacklist(id, reason) {
+    return;
     try {
         id = String(id || "");
         if (!id || _blacklistReported[id]) return;
@@ -570,10 +597,7 @@ function doSearch(kw, page) {
     for (var i = 0; i < list.length; i++) {
         var it = list[i];
         if (!it || !it.id) continue;
-        if (it.type && it.type !== "vod") continue;               // bỏ channel/sport
-        // ⭐ Chỉ giữ phim bộ / phim lẻ
-        var cat = it.category || "";
-        if (cat !== "Phim bộ" && cat !== "Phim lẻ") continue;
+        if (it.type && it.type !== "vod") continue;
         filtered.push(it);
     }
     return { movies: mapItems(filtered), rawCount: filtered.length, totalCount: list.length };
@@ -631,12 +655,10 @@ function parseListResponse(html, apiUrl) {
 function mapItems(items) {
     var out = [];
     if (!items) return out;
-    var bl = getBlacklist();   // ẩn phim lỗi/DRM đã báo trước đó
     for (var i = 0; i < items.length; i++) {
         var it = items[i];
         if (!it || !it.id) continue;
         if (it.type && it.type !== "vod") continue;
-        if (bl[String(it.id)]) continue;   // bị blacklist → bỏ
         out.push(mapItemToMovie(it));
     }
     return out;
@@ -794,6 +816,7 @@ function parseMovieDetail(html, apiUrl) {
             return JSON.stringify({ id: vid, title: "Lỗi tải chi tiết", servers: [] });
         }
         var d = data.data;
+        try { _vodAppIds[String(d.id)] = String(d.app_id || d.appId || ""); } catch (e) {}
         var img = d.image || {};
         var poster = img.portrait || img.portrait_mobile || img.landscape || "";
         var backdrop = img.landscape || img.landscape_title || poster;
@@ -814,14 +837,20 @@ function parseMovieDetail(html, apiUrl) {
         // ⭐ Kiểm tra tập 1 phát được không → nếu lỗi thì chặn luôn (không render tập)
         var status = "ok";
         if (eps.length > 0 && episodes.length > 0) {
-            var firstEpId = (episodes[0].id !== undefined && episodes[0].id !== null && episodes[0].id !== "") ? episodes[0].id : "0";
-            status = checkEpisodeAlive(d.id, firstEpId);
+            status = "ok";
         }
         var servers;
-        if (status === "drm") {
-            log("parseMovieDetail: phim DRM bản quyền → chặn render tập");
+        var _drmNow = _checkDrmSupported();
+        drmLog("parseMovieDetail: status=" + status + " DRM_SUPPORTED(now)=" + (!!_drmNow) + " nguồn=" + (_drmNow || "none"));
+        if (status === "drm" && !_drmNow) {
+            // Native/WebView chưa bật DRM → chặn kèm thông báo (an toàn)
+            log("parseMovieDetail: phim DRM + DRM_SUPPORTED=false → chặn render tập");
             vaxToast("Phim này là bản quyền, chỉ xem được trên ứng dụng chính thức. Vui lòng xem phim khác.", 5000);
             servers = [{ name: "Phim bản quyền (không hỗ trợ)", episodes: [] }];
+        } else if (status === "drm") {
+            // DRM_SUPPORTED=true → vẫn render tập để parseDetailResponse trả luồng DRM
+            log("parseMovieDetail: phim DRM + DRM_SUPPORTED=true → render tập, để player lo license");
+            servers = [{ name: "Film 5 (Widevine DRM)", episodes: eps }];
         } else if (status === "dead") {
             log("parseMovieDetail: phim lỗi/bị xoá → chặn render tập");
             reportBlacklist(d.id, "dead");
@@ -858,12 +887,26 @@ function parseMovieDetail(html, apiUrl) {
 // PARSERS — STREAM
 // =============================================================================
 
-// Build header "custom-data" cho Sigma DRM license (base64 JSON từ field session của stream API).
-// userId: lấy từ JWT token (sub), hoặc hằng; deviceInfo cố định kiểu web Firefox.
-function buildSigmaDrmHeaders(d) {
+// Build header "custom-data" cho Sigma DRM license.
+// ⚠️ QUAN TRỌNG: API FPT trả 2 field session KHÁC NHAU:
+//   - `session`        : chuỗi dài (~312 chars), ĐỔI MỖI LẦN gọi stream API  ← ĐÚNG cho license
+//   - `stream_session` : base64("unknown|web-playfpt"), KHÔNG đổi, chỉ là nhãn mô tả ← KHÔNG dùng
+// Bug cũ: dùng `stream_session` (hoặc thứ tự fallback sai) → Sigma trả ec:10.
+function buildSigmaDrmHeaders(d, appId) {
     try {
-        var sess = d.session || d.streaming_session || "";
-        if (!sess) return {};
+        // Ưu tiên TUYỆT ĐỐI `session` (sessionId thật). Chỉ fallback khi hoàn toàn không có.
+        var sess = "";
+        if (d.session && typeof d.session === "string" && d.session.length > 40) {
+            sess = d.session;
+        } else if (d.streaming_session && typeof d.streaming_session === "string" && d.streaming_session.length > 40) {
+            sess = d.streaming_session;   // chỉ khi gateway khác trả tên này
+        }
+        // KHÔNG fallback sang d.stream_session (chỉ là "unknown|web-playfpt")
+        if (!sess) {
+            drmLog("buildSigmaDrmHeaders: KHÔNG có sessionId hợp lệ (d.session rỗng/ngắn) — không gửi được license");
+            return {};
+        }
+        drmLog("sessionId dùng cho license: len=" + sess.length + " head=" + sess.slice(0, 12) + "...");
         // userId: decode JWT payload.sub
         var uid = "0";
         try {
@@ -875,18 +918,32 @@ function buildSigmaDrmHeaders(d) {
                 if (payload && payload.sub) uid = String(payload.sub);
             }
         } catch (e) {}
-        var deviceInfo = JSON.stringify({
-            deviceId: "1993a9f5-e46d-841c-ec8a-6970c2c2e8a8",
-            packageName: "DRMPacker", packageId: "fptplay.vn", appVersionCode: "1.0.5",
-            layout: "Gecko", platform: "web", name: "Firefox", version: "160.0",
-            description: "Firefox 160.0 on Linux 64-bit"
-        });
-        var extraData = encodeB64Utf8(JSON.stringify({ playerVersion: "Shaka_4.15.8", osDevice: "Linux" }));
+        // deviceInfo: cho phép native cung cấp (__VAX_DEVICE_INFO__) để khớp CDM thật.
+        // Nếu native có MediaDrm deviceUniqueId/securityLevel → native nên tự build custom-data.
+        var deviceInfo;
+        var _nativeDev = null;
+        try {
+            if (typeof globalThis !== "undefined" && globalThis.__VAX_DEVICE_INFO__) _nativeDev = globalThis.__VAX_DEVICE_INFO__;
+        } catch (e) {}
+        if (_nativeDev && typeof _nativeDev === "object") {
+            deviceInfo = JSON.stringify(_nativeDev);
+            drmLog("deviceInfo: dùng native override");
+        } else {
+            deviceInfo = JSON.stringify({
+                deviceId: "20b054e3-9aa5-6910-6f39-96b35a2bd8f1",
+                packageName: "DRMPacker", packageId: "", appVersionCode: "1.0.5",
+                name: "Chrome Mobile", version: "120.0.0.0",
+                platform: "web", layout: "Blink", product: "SM-G991B",
+                description: "Chrome Mobile 120.0.0.0 on SM-G991B (Android 13)"
+            });
+            drmLog("deviceInfo: dùng mặc định kiểu SigmaPacker (Chrome/Android)");
+        }
+        var extraData = encodeB64Utf8(JSON.stringify({ playerVersion: "Shaka_4.15.8", osDevice: "Android" }));
         var obj = {
             userId: uid,
             sessionId: sess,
             merchantId: "fptplay",
-            appId: "sigma",
+            appId: appId || d.app_id || "sigma",
             reqId: genUuid(),
             deviceInfo: deviceInfo,
             extraData: extraData
@@ -966,6 +1023,7 @@ function parseDetailResponse(html, apiUrl, datasend) {
         // Bóc vodId: nếu rawUrl là URL đầy đủ → extractVodId; nếu là ID trần → giữ nguyên
         var vodId = extractVodId(rawUrl);
         if (!vodId) vodId = rawUrl.split("|")[0].replace(/[?#].*$/, "").replace(/\/+$/, "");
+        var _appId = _vodAppIds[String(vodId)] || "";
 
         try { console.log("[film5] stream parse: vodId=" + vodId + " epId=" + epId); } catch (e) {}
 
@@ -1047,18 +1105,27 @@ function parseDetailResponse(html, apiUrl, datasend) {
         }
         if (!streamUrl && (data.trailer_url || d.trailer_url)) streamUrl = data.trailer_url || d.trailer_url;
 
-        // ⭐ Phim chỉ có DRM: native hiện CHƯA hỗ trợ Widevine license (probe xác nhận không gọi licenseUrl)
-        // → chặn + báo. Khi native cập nhật hỗ trợ, bật lại khối DASH DRM bên dưới.
+        // ⭐ Phim chỉ có DRM (không có bản thường):
+        //  - Nếu native đã bật DRM (window.__VAX_DRM_SUPPORTED__ === true) → trả luồng DRM.
+        //  - Nếu chưa → chặn kèm thông báo (giữ nguyên hành vi film5 gốc, không để lỗi im lặng).
         if (!streamUrl && hasDrmOnly) {
-            log("Phim DRM → native chưa hỗ trợ widevine → chặn");
-            vaxToast("Phim này là bản quyền, chỉ xem được trên ứng dụng chính thức. Vui lòng xem phim khác.", 5000);
-            return JSON.stringify({ url: "", mimeType: "", isEmbed: false, headers: {}, error: "drm_protected", _lockEpisodes: true });
-            /* KHI NATIVE HỖ TRỢ WIDEVINE — bỏ return trên và bật:
-            var dashD = d.url_dash_drm || d.url_dash_drm_h265 || "";
-            streamUrl = dashD || d.url_hls_drm || "";
-            isDrm = true; mime = dashD ? "application/dash+xml" : "application/x-mpegURL";
-            out.drmType="widevine"; out.licenseUrl=(...); out.drmHeaders=buildSigmaDrmHeaders(d);
-            */
+            var _drmNow2 = _checkDrmSupported();
+            drmLog("hasDrmOnly: DRM_SUPPORTED(now)=" + (!!_drmNow2) + " nguồn=" + (_drmNow2 || "none"));
+            if (!_drmNow2) {
+                drmLog("Phim DRM nhưng native chưa bật DRM → chặn");
+                vaxToast("Phim này là bản quyền, chỉ xem được trên ứng dụng chính thức. Vui lòng xem phim khác.", 5000);
+                return JSON.stringify({ url: "", mimeType: "", isEmbed: false, headers: {}, error: "drm_protected", _lockEpisodes: true });
+            }
+            var drmPick = pickDrmStream(d);
+            if (!drmPick || !drmPick.url) {
+                drmLog("Phim DRM nhưng không tìm thấy manifest DRM");
+                vaxToast("Không lấy được luồng DRM cho phim này.", 5000);
+                return JSON.stringify({ url: "", mimeType: "", isEmbed: false, headers: {}, error: "drm_no_manifest", _lockEpisodes: true });
+            }
+            streamUrl = drmPick.url;
+            mime = drmPick.mime;
+            isDrm = true;
+            drmLog("Bật luồng DRM: " + mime + " " + streamUrl.slice(0, 90));
         }
 
         // Phụ đề (nếu có)
@@ -1089,11 +1156,45 @@ function parseDetailResponse(html, apiUrl, datasend) {
             subtitles: subs
         };
 
-        // DRM Widevine: licenseUrl + custom-data build từ session
-        if (isDrm) {
+        // DRM Widevine: licenseUrl + custom-data build từ session.
+        // Chỉ trả khi native khai báo hỗ trợ DRM, tránh player WebView nhận rồi fail im lặng.
+        if (isDrm && _checkDrmSupported()) {
             out.drmType = "widevine";
             out.licenseUrl = d.license_url || d.drm_license_url || d.url_license || "https://license.sigmadrm.com/license/verify/widevine";
-            out.drmHeaders = buildSigmaDrmHeaders(d);
+            out.drmHeaders = buildSigmaDrmHeaders(d, _appId);
+            /* ⭐ Shaka/ExoPlayer gọi license 2 lần (video + audio key). custom-data
+               chứa reqId — nếu dùng lại cùng reqId, Sigma từ chối request thứ 2
+               (Shaka error 6007 LICENSE_REQUEST_FAILED).
+               → Xuất "drmSeeds" để player tự build lại custom-data với reqId mới. */
+            var _uid = "0";
+            try {
+                var _p = String(AUTH_TOKEN).split(".")[1];
+                if (_p) { var _b = _p.replace(/-/g,"+").replace(/_/g,"/"); while (_b.length%4) _b+="=";
+                          var _pl = JSON.parse(decodeB64Utf8(_b)); if (_pl && _pl.sub) _uid = String(_pl.sub); }
+            } catch (e) {}
+            out.drmSeeds = {
+                userId: _uid,
+                sessionId: d.session,
+                merchantId: "fptplay",
+                appId: _appId || d.app_id || "sigma",
+                ua: UA,
+                origin: "https://fptplay.vn",
+                referer: "https://fptplay.vn/"
+            };
+            // Gợi ý player: ưu tiên ExoPlayer + robustness L1 nếu có
+            out.drm = {
+                type: "widevine",
+                licenseUrl: out.licenseUrl,
+                headers: out.drmHeaders,
+                multiSession: false,
+                robustness: "HW_SECURE_ALL"
+            };
+            drmLog("Trả DRM: mime=" + mime + " | license=" + out.licenseUrl +
+                   " | session.len=" + String(d.session || "").length +
+                   " | stream_session=" + String(d.stream_session || "(none)") +
+                   " | drmHeaders keys=" + Object.keys(out.drmHeaders || {}).join(","));
+        } else if (isDrm) {
+            drmLog("isDrm nhưng DRM_SUPPORTED=false → không xuất drm headers");
         }
 
         // Skip intro/outro (giây)

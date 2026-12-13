@@ -70,6 +70,57 @@ function getJSON(url) {
     } catch (e) { _f4kWarn("getJSON err", e.message, url); return null; }
 }
 
+function fetchText(url) {
+    try {
+        if (typeof httpRequest !== "function") return "";
+        var r = httpRequest(url, { method: "GET", headers: HEADERS });
+        return r && r.body ? String(r.body) : "";
+    } catch (e) { _f4kWarn("fetchText err", e.message, url); return ""; }
+}
+
+// Film4K có audio rendition #EXT-X-MAP rỗng 67B (PNG placeholder).
+// Nếu gặp, bỏ audio group để ExoPlayer không chết vì init rỗng.
+function audioBroken(master) {
+    var lines = String(master || "").split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (line.indexOf("#EXT-X-MEDIA:TYPE=AUDIO") !== 0) continue;
+        var m = line.match(/URI="([^"]+)"/);
+        if (!m) return true;
+        var ap = fetchText(fix(m[1]));
+        if (!ap) return true;
+        var mm = ap.match(/#EXT-X-MAP:URI="([^"]+)"/);
+        if (!mm) return true;
+        var map = fetchText(fix(mm[1]));
+        if (!map || map.length < 200) return true;
+    }
+    return false;
+}
+
+function rewriteMaster(master) {
+    if (!master || master.indexOf("#EXTM3U") !== 0) return "";
+    var broken = audioBroken(master);
+    var out = [];
+    var lines = master.split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+        if (!line) { out.push(line); continue; }
+        if (broken && /^#EXT-X-MEDIA:TYPE=AUDIO/i.test(line)) continue;
+        if (broken && /^#EXT-X-STREAM-INF/i.test(line)) {
+            line = line.replace(/,?AUDIO="[^"]*"/i, "");
+        }
+        if (/^#EXT-X-MEDIA/i.test(line)) {
+            line = line.replace(/URI="([^"]+)"/i, function (_, u) {
+                return 'URI="' + fix(u) + '"';
+            });
+        } else if (line.charAt(0) !== "#") {
+            line = fix(line);
+        }
+        out.push(line);
+    }
+    return out.join("\n");
+}
+
 function pickImg(p) {
     if (!p) return "";
     if (typeof p === "string") return p;
@@ -348,12 +399,14 @@ function parseDetailResponse(raw, url, datasend) {
             }
             if (hls) {
                 var full = fix(hls);
-                _f4kLog("stream hls=" + full.slice(0, 120));
+                var rewritten = rewriteMaster(fetchText(full));
+                _f4kLog("stream hls=" + full.slice(0, 120) + " m3u8=" + rewritten.length);
                 return JSON.stringify({
                     url: full,
                     mimeType: "application/x-mpegURL",
                     isEmbed: false,
                     headers: { "User-Agent": UA, "Referer": SITE + "/", "Origin": SITE },
+                    m3u8Content: rewritten,
                     subtitles: []
                 });
             }

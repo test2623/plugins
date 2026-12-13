@@ -56,6 +56,45 @@ var PITSPORT_LOGO = "https://pitsport.st/uploads/62a51a29e9950-4cdd9ede.jpg";
 var STREAMFREE_BASE = "https://strmfree.st";
 var STREAMFREE_MIRROR = "https://strmfree.link";
 var STREAMFREE_LOGO = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/img/strmfree.png";
+var FILM4K_SPORTS_BASE = "https://film4k.net";
+var FILM4K_SPORTS_PAGE = FILM4K_SPORTS_BASE + "/sports";
+var FILM4K_SPORTS_LOGO = "https://vaxplugins.alokillgtv05.workers.dev/img/icon2/film4k.png";
+var FILM4K_SPORTS_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+    "Accept": "application/json, text/plain, */*",
+    "Referer": FILM4K_SPORTS_PAGE,
+    "Origin": FILM4K_SPORTS_BASE
+};
+var FILM4K_STREAM_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+    "Referer": FILM4K_SPORTS_PAGE,
+    "Origin": FILM4K_SPORTS_BASE
+};
+/* Icon đội mặc định khi không tra được logo thật — chọn theo từng môn. */
+var TEAM_ICON_BASE = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/team/";
+var DEFAULT_TEAM_LOGOS = {
+    football: TEAM_ICON_BASE + "_default.png",
+    basketball: TEAM_ICON_BASE + "_default_basketball.png",
+    tennis: TEAM_ICON_BASE + "_default_tennis.png",
+    volleyball: TEAM_ICON_BASE + "_default_volleyball.png",
+    combat: TEAM_ICON_BASE + "_default_fight.png"
+};
+var DEFAULT_TEAM_LOGO = DEFAULT_TEAM_LOGOS.football;
+/* Chuẩn hoá chuỗi sport (slug/keyword Việt/Anh) -> khoá icon. */
+function sportIconKey(s) {
+    s = String(s || "").toLowerCase();
+    if (!s) return "";
+    if (/basket|bóng rổ|bong ro|bong_ro/.test(s)) return "basketball";
+    if (/volley|bóng chuyền|bong chuyen|bong_chuyen/.test(s)) return "volleyball";
+    if (/tennis|quần vợt|quan vot|quan_vot/.test(s)) return "tennis";
+    if (/combat|ufc|mma|boxing|boxe|\bbox\b|võ|vo thuat|vo_thuat|martial|fight|wrestl|muay|kickbox|đấu vật|dau vat/.test(s)) return "combat";
+    if (/football|soccer|bóng đá|bong da|bong_da/.test(s)) return "football";
+    return "";
+}
+function defaultTeamLogo(sport) {
+    var k = sportIconKey(sport);
+    return (k && DEFAULT_TEAM_LOGOS[k]) || DEFAULT_TEAM_LOGO;
+}
 var STREAMFREE_SPORTS = {
     soccer: "Bóng đá", basketball: "Bóng rổ", hockey: "Khúc côn cầu",
     combat: "Võ thuật", baseball: "Bóng chày", football: "Bóng bầu dục",
@@ -137,6 +176,8 @@ var GIOVANG_LIVE_JSON = GIOVANG_API + "/storage/livestream/live.json";
 var GIOVANG_ALL_JSON = GIOVANG_API + "/storage/livestream/all.json";
 var LIVE_WORKER = "https://live.alokillgtv05.workers.dev";
 var LIVE_KEY = "deo_co_gi_de_coi";
+var TEAM_LOGO_MAP_URL = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/team/team_logos.json";
+var TEAM_LOGO_CACHE = { exp: 0, map: {} };
 var BLANK_VIDEO = "https://vaxplugin.alokillgtv.workers.dev/blankvd.mp4";
 var GAVANG_LOGO = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/img/gavangtv.jpg";
 var PHALANG_LOGO = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/img/phalangtv.jpg";
@@ -156,9 +197,9 @@ function getManifest() {
     return JSON.stringify({
         "id": "vaxlive",
         "name": "VAX LIVE",
-        "version": "1.16.2",
+        "version": "1.16.10",
         "author": "alokillgtv",
-        "info": "Xem trực tiếp bóng đá, bóng rổ, tennis, bóng chuyền từ Gà Vàng TV, Phá Làng TV, Chuối Chiên TV, Cola TV, S8TV, SaokeTV, Giovang, Khô Gà TV, Sút Bóng TV, VuaSanCo, Xoilac, Xoilac86, PitSport (LIVE NOW & UPCOMING LIVE); StreamFree; các kênh thể thao quốc tế (Bóng đá, Bóng rổ, F1, MotoGP, UFC/Võ thuật, Đánh Golf, Tennis, Bóng bầu dục, Billiards/Poker...) và xem lại FullRaces, FullMatchSports.\nTự gộp các trận trùng tên thành nhiều server con, phản hồi nhanh không treo máy và tự xoay server khi lỗi.",
+        "info": "Xem trực tiếp bóng đá, bóng rổ, tennis, bóng chuyền từ Film4K Sports (Live Sport Tổng Hợp), Gà Vàng TV, Phá Làng TV, Chuối Chiên TV, Cola TV, S8TV, SaokeTV, Giovang, Khô Gà TV, Sút Bóng TV, VuaSanCo, Xoilac, Xoilac86, PitSport (LIVE NOW & UPCOMING LIVE); StreamFree; các kênh thể thao quốc tế (Bóng đá, Bóng rổ, F1, MotoGP, UFC/Võ thuật, Đánh Golf, Tennis, Bóng bầu dục, Billiards/Poker...) và xem lại FullRaces, FullMatchSports.\nTự gộp các trận trùng tên thành nhiều server con, phản hồi nhanh không treo máy và tự xoay server khi lỗi.",
         "baseUrl": GAVANG_BASE,
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/vaxlive.png",
         "isEnabled": true,
@@ -179,8 +220,9 @@ function getHomeSections() {
         { slug: "basketball", title: "Bóng rổ", type: "Horizontal" },
         { slug: "tennis", title: "Tennis", type: "Horizontal" },
         { slug: "volleyball", title: "Bóng chuyền", type: "Horizontal" },
-        { slug: "pitsport", title: "PitSport", type: "Horizontal" },
-        { slug: "strmfree-all", title: "StreamFree • Tất cả", type: "Horizontal" }
+        { slug: "pitsport-live", title: "PitSport", type: "Grid" },
+        { slug: "strmfree-all", title: "StreamFree", type: "Horizontal" },
+        { slug: "film4k-sports", title: "Live Sport Tổng Hợp", type: "Grid" }
     ]);
 }
 
@@ -191,8 +233,9 @@ function getPrimaryCategories() {
         { name: "Bóng rổ", slug: "basketball" },
         { name: "Tennis", slug: "tennis" },
         { name: "Bóng chuyền", slug: "volleyball" },
-        { name: "PitSport", slug: "pitsport" },
-        { name: "StreamFree", slug: "strmfree-all" }
+        { name: "PitSport", slug: "pitsport-live" },
+        { name: "StreamFree", slug: "strmfree-all" },
+        { name: "Live Sport Tổng Hợp", slug: "film4k-sports" }
     ]);
 }
 
@@ -256,7 +299,7 @@ function getUrlList(slug, filtersJson) {
         if (f && typeof f === "object") {
             page = parseInt(f.page, 10) || page || 1;
             var fc = extractCategorySlug(f.category) || extractCategorySlug(f.categories) || extractCategorySlug(f.cate) || extractCategorySlug(f.folder) || extractCategorySlug(f.subCategory) || extractCategorySlug(f.slug) || extractCategorySlug(f.id) || extractCategorySlug(f.vx_slug);
-            if (fc && (!s || s === "football" || s === "basketball" || s === "tennis" || s === "volleyball" || s === "pitsport" || s === "pitsport-root" || s === "strmfree" || s === "strmfree-football" || s === "strmfree-live" || s === "strmfree-all" || s === "gavang-root" || s === "phalang-root" || s === "cola-root" || s === "s8tv-root" || s === "saoketv-root")) {
+            if (fc && (!s || s === "football" || s === "basketball" || s === "tennis" || s === "volleyball" || s === "pitsport" || s === "pitsport-root" || s === "strmfree" || s === "strmfree-football" || s === "strmfree-live" || s === "strmfree-all" || s === "film4k-sports" || s === "gavang-root" || s === "phalang-root" || s === "cola-root" || s === "s8tv-root" || s === "saoketv-root")) {
                 s = fc;
             }
             if (!s && f.datasend) {
@@ -273,7 +316,9 @@ function getUrlList(slug, filtersJson) {
     VAXLIVE_LAST_SLUG = s;
     VAXLIVE_LAST_PAGE = page;
     var outUrl = "";
-    if (s === "live-now") {
+    if (s === "film4k-sports") {
+        outUrl = FILM4K_SPORTS_BASE + "/api/sports/home?t=" + Date.now();
+    } else if (s === "live-now") {
         outUrl = LIVE_WORKER + "/live?limit=60&v=3&t=" + Date.now();
     } else if (s === "football" || s === "basketball" || s === "tennis" || s === "volleyball" || s === "pitsport" || s === "pitsport-root" || s === "cola-root" || s === "s8tv-root" || s === "saoketv-root" || s === "gavang-root" || s === "phalang-root") {
         outUrl = GAVANG_BASE + "/robots.txt?vx_slug=" + encodeURIComponent(s) + "&page=1";
@@ -349,7 +394,8 @@ function parseListResponseAll(html, apiUrl, datasend) {
        PitSport luôn tự mô tả loại danh sách bằng vx_slug trên URL. */
     var directPit = String(apiUrl || "").match(/[?&]vx_slug=(pitsport-(?:live|upcoming))(?:&|$)/i);
     var directSf = String(apiUrl || "").match(/[?&]vx_slug=(strmfree(?:-live|-all)?)(?:&|$)/i);
-    var slug = directPit ? directPit[1].toLowerCase() : (directSf ? directSf[1].toLowerCase() : (q.vx_slug || q.slug || ""));
+    var directF4k = /film4k\.net\/api\/sports\/home/i.test(String(apiUrl || ""));
+    var slug = directF4k ? "film4k-sports" : (directPit ? directPit[1].toLowerCase() : (directSf ? directSf[1].toLowerCase() : (q.vx_slug || q.slug || "")));
     var folderPayload = parseFolderPayload(d);
     if (!slug && folderPayload && (folderPayload.listSlug || folderPayload.clicked)) {
         slug = folderPayload.listSlug || folderPayload.clicked || "";
@@ -362,6 +408,7 @@ function parseListResponseAll(html, apiUrl, datasend) {
     var page = parseInt(q.page, 10) || VAXLIVE_LAST_PAGE || 1;
 
     if (slug === "no-search") return emptyList();
+    if (slug === "film4k-sports") return parseFilm4kSportsList(html, apiUrl);
     if (slug === "live-now") return parseD1List(html, apiUrl);
     if (slug === "cola-root") return staticColaFolders();
     if (slug === "s8tv-root") return staticS8tvFolders();
@@ -373,10 +420,10 @@ function parseListResponseAll(html, apiUrl, datasend) {
     if (slug === "pitsport" || slug === "pitsport-root") return staticFolders("pitsport");
     if (slug === "pitsport-live") return parsePitsportList(html, "live", page, "PitSport • LIVE NOW");
     if (slug === "pitsport-upcoming") return parsePitsportList(html, "upcoming", page, "PitSport • UPCOMING LIVE");
-    if (slug === "strmfree" || slug === "strmfree-root") return parseStrmfreeList(html, "all", page, "StreamFree • Tất cả");
-    if (slug === "strmfree-football") return parseStrmfreeList(html, "football", page, "StreamFree • Bóng đá");
-    if (slug === "strmfree-live") return parseStrmfreeList(html, "live", page, "StreamFree • LIVE");
-    if (slug === "strmfree-all") return parseStrmfreeList(html, "all", page, "StreamFree • Tất cả");
+    if (slug === "strmfree" || slug === "strmfree-root") return parseStrmfreeList(html, "all", page, "StreamFree");
+    if (slug === "strmfree-football") return parseStrmfreeList(html, "football", page, "StreamFree");
+    if (slug === "strmfree-live") return parseStrmfreeList(html, "live", page, "StreamFree");
+    if (slug === "strmfree-all") return parseStrmfreeList(html, "all", page, "StreamFree");
     if (slug === "gavang-root") return staticFolders("football");
     if (slug === "phalang-root") return staticFolders("football");
     if (slug === "gavang-football") return parseGavangList(html, "football");
@@ -407,6 +454,62 @@ function parseListResponseAll(html, apiUrl, datasend) {
     return emptyList();
 }
 
+/* Dọn text trận: bỏ rác template "{{...}}/>" + HTML tag + gộp khoảng trắng. */
+function cleanMatchText(t) {
+    var s = decodeEntities(String(t || ""));
+    s = s.replace(/\{[\s\S]*?\/>/g, " ");
+    s = s.replace(/<[^>]*>/g, " ");
+    s = s.replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    return s;
+}
+
+/* Score hợp lệ = 1-3 chữ số; rác (vd "0,0,0,1,4,0,0") -> bỏ để hiện "VS". */
+function cleanScore(v) {
+    v = String(v == null ? "" : v).trim();
+    return /^\d{1,3}$/.test(v) ? v : "";
+}
+
+/* Chuẩn hoá mọi item danh sách (mọi nguồn): dọn title, tách 2 đội nếu thiếu,
+   điền icon (map tương đối -> default), làm sạch score. Nhờ vậy các nguồn kho gà/
+   giờ vàng/vua sân cỏ/colatv... cũng render card 2 đội thay vì style cũ. */
+function fillListTeamLogos(json) {
+    var data = safeJson(json, null);
+    if (!data || !isArray(data.items)) return json;
+    for (var i = 0; i < data.items.length; i++) {
+        var it = data.items[i];
+        if (!it || it.isCategory || it.isFolder) continue;
+
+        var itPayload = parseFolderPayload(it.datasend) || {};
+        var itSport = it.sport || itPayload.sport || it.sport_name || it.quality || "";
+        var itDefaultLogo = defaultTeamLogo(itSport);
+
+        var rawTitle = String(it.title || "");
+        var title = cleanMatchText(rawTitle);
+        var hn = cleanMatchText(it.home_name || it.homeName || "");
+        var an = cleanMatchText(it.away_name || it.awayName || "");
+        if (!hn || !an) {
+            var parts = title.split(/\s+vs\.?\s+/i);
+            if (parts.length < 2) parts = title.split(/\s+-\s+/);
+            if (parts.length >= 2) {
+                hn = cleanMatchText(parts[0]);
+                an = cleanMatchText(parts.slice(1).join(" vs "));
+            }
+        }
+        if (hn && an) {
+            it.home_name = hn;
+            it.away_name = an;
+            it.title = hn + " vs " + an;
+            it.home_score = cleanScore(it.home_score != null ? it.home_score : it.homeScore);
+            it.away_score = cleanScore(it.away_score != null ? it.away_score : it.awayScore);
+            if (!(it.home_logo || it.homeLogo)) it.home_logo = teamBadgeFor(hn) || itDefaultLogo;
+            if (!(it.away_logo || it.awayLogo)) it.away_logo = teamBadgeFor(an) || itDefaultLogo;
+        } else if (title !== rawTitle) {
+            it.title = title;
+        }
+    }
+    return JSON.stringify(data);
+}
+
 function parseListResponse(html, apiUrl, datasend) {
     /* PitSport đã tự phân loại LIVE/UPCOMING ở parsePitsportList().
        Không chạy liveOnlyList() lần nữa vì lớp lọc chung có thể làm rỗng
@@ -424,7 +527,7 @@ function parseListResponse(html, apiUrl, datasend) {
             }
         }
     } catch (e) {}
-    return json;
+    return fillListTeamLogos(json);
 }
 
 function liveOnlyList(json) {
@@ -500,12 +603,16 @@ function parseDetailResponse(html, apiUrl, datasend) {
         var clean = cleanUrl(apiUrl);
     var d = getData(apiUrl, datasend);
     var p = safeJson(d, null);
+    if (!p && /^https:\/\/film4k\.net\/api\/sports\/live\//i.test(clean)) {
+        p = safeJson(html, null);
+    }
     var q = parseKV(queryOf(clean));
     var n = serverNumber(p, q);
 
     if (!p && isDirectMedia(clean)) {
         return streamJson(clean, { "User-Agent": UA }, false);
     }
+    if (p && p.match && isArray(p.channels)) return playFilm4k(p, n);
     if (p && p.kind === "folder" && isArray(p.items)) {
         var built = safeJson(buildFolderDetail(p, clean), null);
         if (built && built.servers && built.servers[0] && built.servers[0].episodes[0]) {
@@ -527,6 +634,7 @@ function parseDetailResponse(html, apiUrl, datasend) {
     if (p && p.kind === "strmfree") return playStrmfree(p, n);
     if (p && p.kind === "fullraces") return playFullraces(p, n);
     if (p && p.kind === "fullmatch") return playFullmatch(p, n);
+    if (p && p.kind === "film4k") return playFilm4k(p, n);
     if (p && (p.kind === "d1" || isArray(p.streams))) return playD1(p, n);
     if (p && (p.kind === "phalang" || p.u || p.source_live)) return playPhalang(p, n);
     if (clean.indexOf(PHALANG_API + "/match/") === 0) return playPhalangJson(html, clean, q, n);
@@ -600,13 +708,13 @@ function staticFolders(slug) {
         psUpcoming.description = "Lịch trực tiếp các trận sắp phát trên PitSport";
         items.push(psUpcoming);
     } else if (slug === "strmfree") {
-        var sfFootball = lazy("strmfree-football", "StreamFree • Bóng đá", "Bóng đá", STREAMFREE_LOGO);
+        var sfFootball = lazy("strmfree-football", "StreamFree", "Bóng đá", STREAMFREE_LOGO);
         sfFootball.description = "Toàn bộ trận bóng đá đang và sắp phát trên StreamFree";
         items.push(sfFootball);
-        var sfLive = lazy("strmfree-live", "StreamFree • LIVE", "Đang phát", STREAMFREE_LOGO);
+        var sfLive = lazy("strmfree-live", "StreamFree", "Đang phát", STREAMFREE_LOGO);
         sfLive.description = "Trực tiếp NBA, NFL, UFC, bóng đá, F1... đang phát";
         items.push(sfLive);
-        var sfAll = lazy("strmfree-all", "StreamFree • Tất cả", "Lịch & LIVE", STREAMFREE_LOGO);
+        var sfAll = lazy("strmfree-all", "StreamFree", "Lịch & LIVE", STREAMFREE_LOGO);
         sfAll.description = "Toàn bộ trận đang và sắp phát trên StreamFree";
         items.push(sfAll);
     }
@@ -649,6 +757,368 @@ function staticSaoketvFolders() {
     });
 }
 
+function teamNormKey(name) {
+    var s = String(name || "");
+    try { s = s.normalize("NFKD").replace(/[\u0300-\u036f]/g, ""); } catch (e) {}
+    s = s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "");
+    return s;
+}
+
+/* Hậu tố câu lạc bộ hay gặp (dài trước để cắt đúng). Không cắt "women/b/ii" để tránh gán nhầm đội. */
+var TEAM_SUFFIX_NOISE = ["footballclub", "football", "soccer", "club", "cf", "fc"];
+
+/* "core" = bỏ hậu tố CLB để "Al-Shabab FC" == "Al-Shabab", "Barcelona FC" == "Barcelona"... */
+function teamCoreKey(k) {
+    k = String(k || "");
+    var changed = true;
+    while (changed) {
+        changed = false;
+        for (var i = 0; i < TEAM_SUFFIX_NOISE.length; i++) {
+            var n = TEAM_SUFFIX_NOISE[i];
+            if (k.length > n.length + 2 && k.slice(k.length - n.length) === n) {
+                k = k.slice(0, k.length - n.length);
+                changed = true;
+            }
+        }
+    }
+    return k;
+}
+
+/* Index core -> url. Core ứng với NHIỀU đội khác nhau => null (không đoán, tránh gán sai icon). */
+function teamBuildCoreIndex(map) {
+    var idx = {};
+    for (var key in map) {
+        if (!Object.prototype.hasOwnProperty.call(map, key)) continue;
+        var url = map[key];
+        if (!url) continue;
+        var c = teamCoreKey(key);
+        if (!c) continue;
+        if (Object.prototype.hasOwnProperty.call(idx, c)) {
+            if (idx[c] !== null && idx[c] !== url) idx[c] = null;
+        } else {
+            idx[c] = url;
+        }
+    }
+    return idx;
+}
+
+/* Bản đồ tên đội -> URL badge (self-host trên worker). Fetch 1 lần, cache 30 phút.
+   Lỗi mạng thì trả map rỗng và thử lại sau 3 phút. */
+function teamLogoMap() {
+    var now = Date.now();
+    if (TEAM_LOGO_CACHE.map && TEAM_LOGO_CACHE.exp > now) {
+        if (!TEAM_LOGO_CACHE.coreIndex) TEAM_LOGO_CACHE.coreIndex = teamBuildCoreIndex(TEAM_LOGO_CACHE.map);
+        return TEAM_LOGO_CACHE.map;
+    }
+    var map = {};
+    if (typeof httpRequest === "function") {
+        try {
+            var res = httpRequest(TEAM_LOGO_MAP_URL + "?t=" + now, {
+                method: "GET",
+                headers: { "User-Agent": UA },
+                timeout: 3000
+            });
+            if (res && res.isSuccessful && res.body) {
+                var o = safeJson(res.body, null);
+                if (o && typeof o === "object") map = o;
+            }
+        } catch (e) {}
+    }
+    TEAM_LOGO_CACHE.map = map;
+    TEAM_LOGO_CACHE.coreIndex = teamBuildCoreIndex(map);
+    TEAM_LOGO_CACHE.exp = now + (Object.keys(map).length ? 1800000 : 180000);
+    return map;
+}
+
+function teamBadgeFor(name) {
+    var key = teamNormKey(name);
+    if (!key) return "";
+    var map = teamLogoMap();
+    if (map[key]) return map[key];
+    /* Khớp tương đối qua "core" (bỏ hậu tố CLB) — chỉ nhận khi không mơ hồ. */
+    var idx = TEAM_LOGO_CACHE.coreIndex || teamBuildCoreIndex(map);
+    var core = teamCoreKey(key);
+    if (core && Object.prototype.hasOwnProperty.call(idx, core) && idx[core]) {
+        return idx[core];
+    }
+    return "";
+}
+
+function d1SplitTitle(title) {
+    var s = decodeEntities(String(title || ""));
+    s = s.replace(/\{[\s\S]*?\/>/g, " ");
+    s = s.replace(/<[^>]*>/g, " ");
+    s = s.replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+    var parts = s.split(/\s+vs\.?\s+/i);
+    if (parts.length >= 2) {
+        return { home: parts[0].replace(/\s+$/, ""), away: parts.slice(1).join(" vs ").replace(/^\s+/, "") };
+    }
+    return { home: s, away: "" };
+}
+
+/* Lấy logo/đội hình đầy đủ (2 đội) từ danh sách bóng đá Gà Vàng để mục "Đang phát"
+   hiển thị y hệt card bóng đá. Chỉ 1 request, lỗi thì bỏ qua êm. */
+function d1GavangLookup() {
+    var map = {};
+    if (typeof httpRequest !== "function") return map;
+    try {
+        var parsed = JSON.parse(parseGavangList("", "all"));
+        var list = (parsed && parsed.items) || [];
+        for (var i = 0; i < list.length; i++) {
+            var payload = parseFolderPayload(list[i].datasend);
+            var arr = (payload && payload.items) || [];
+            for (var j = 0; j < arr.length; j++) {
+                var item = arr[j];
+                var mk = matchUrlKey(item.url || "").replace(/^.*\//, "");
+                if (mk) map[mk] = item;
+            }
+        }
+    } catch (e) {}
+    return map;
+}
+
+
+function f4kSportLabel(s) {
+    s = String(s || "").toLowerCase();
+    if (s === "football" || s === "soccer") return "Bóng đá";
+    if (s === "basketball") return "Bóng rổ";
+    if (s === "tennis") return "Tennis";
+    if (s === "volleyball") return "Bóng chuyền";
+    if (s === "hockey" || s === "icehockey") return "Khúc côn cầu";
+    if (s === "fighting" || s === "mma" || s === "boxing" || s === "combat") return "Võ thuật";
+    if (s === "baseball") return "Bóng chày";
+    if (s === "racing" || s === "motorsport" || s === "f1") return "Đua xe";
+    if (s === "cricket") return "Cricket";
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : "Thể thao";
+}
+
+/* Chuẩn hoá channel Film4K, bỏ URL http/không hợp lệ; HLS đứng trước DASH. */
+function f4kNormalizeChannels(raw) {
+    var out = [];
+    if (!isArray(raw)) return out;
+    for (var i = 0; i < raw.length; i++) {
+        var ch = raw[i];
+        if (!ch) continue;
+        var u = String(ch.url || "").trim();
+        if (u.charAt(0) === "/") u = FILM4K_SPORTS_BASE + u;
+        if (!/^https:\/\//i.test(u)) continue;
+        var isDash = !!ch.dash || /\.mpd(\?|$)/i.test(u);
+        var ck = ch.clearKey || (isArray(ch.clearKeys) && ch.clearKeys[0]) || {};
+        var item = {
+            url: u,
+            label: String(ch.label || ""),
+            dash: isDash,
+            kid: String(ck.keyId || ck.kid || ch.kid || ""),
+            key: String(ck.key || ch.key || "")
+        };
+        var dup = false;
+        for (var j = 0; j < out.length; j++) {
+            if (out[j].url === u) { dup = true; break; }
+        }
+        if (!dup) out.push(item);
+    }
+    return out;
+}
+
+function f4kOrderChannels(channels) {
+    var hls = [], dash = [];
+    for (var i = 0; i < channels.length; i++) {
+        if (channels[i].dash) dash.push(channels[i]); else hls.push(channels[i]);
+    }
+    return hls.concat(dash);
+}
+
+function f4kProbeHls(channels) {
+    var out = [];
+    if (!isArray(channels) || !channels.length) return out;
+    var urls = [];
+    for (var i = 0; i < channels.length; i++) {
+        if (!channels[i].dash) urls.push(channels[i].url);
+    }
+    if (!urls.length) return out;
+    if (typeof fetchAll === "function") {
+        var reqs = [];
+        for (var r = 0; r < urls.length; r++) {
+            reqs.push({ url: urls[r], method: "GET", headers: FILM4K_STREAM_HEADERS });
+        }
+        var rs = null;
+        try { rs = fetchAll(reqs, { timeout: 6000 }); } catch (e) { rs = null; }
+        if (rs && rs.length === urls.length) {
+            for (var j = 0; j < urls.length; j++) {
+                if (isAliveM3u8(rs[j])) out.push(channels[j]);
+            }
+            return out;
+        }
+    }
+    if (typeof httpRequest === "function") {
+        for (var k = 0; k < channels.length; k++) {
+            if (channels[k].dash) continue;
+            try {
+                var res = httpRequest(channels[k].url, {
+                    method: "GET",
+                    headers: FILM4K_STREAM_HEADERS,
+                    timeout: 4500
+                });
+                if (isAliveM3u8(res)) out.push(channels[k]);
+            } catch (e) {}
+        }
+    }
+    return out;
+}
+
+function f4kProbeDash(ch) {
+    if (!ch || !ch.url || typeof httpRequest !== "function") return false;
+    try {
+        var res = httpRequest(ch.url, {
+            method: "GET",
+            headers: FILM4K_STREAM_HEADERS,
+            timeout: 1800
+        });
+        return !!(res && res.isSuccessful && /<MPD[\s>]/i.test(String(res.body || "")));
+    } catch (e) { return false; }
+}
+
+
+/* Film4K /sports: chỉ lấy trận LIVE và đã có channel thật. */
+function parseFilm4kSportsList(html, apiUrl) {
+    var data = safeJson(html, null);
+    if (!data && typeof httpRequest === "function") {
+        try {
+            var res = httpRequest(apiUrl || (FILM4K_SPORTS_BASE + "/api/sports/home"), {
+                method: "GET",
+                headers: FILM4K_SPORTS_HEADERS,
+                timeout: 15000
+            });
+            if (res && res.isSuccessful) data = safeJson(res.body, null);
+        } catch (e) {}
+    }
+    var live = (data && isArray(data.live)) ? data.live : [];
+    var entries = [];
+    for (var i = 0; i < live.length; i++) {
+        var it = live[i];
+        if (!it || !it.slug || !it.live) continue;
+        entries.push(it);
+    }
+
+    // Lấy channel từng trận (song song nếu có fetchAll) để loại trận không có luồng.
+    var requests = [];
+    for (var r = 0; r < entries.length; r++) {
+        requests.push({
+            url: FILM4K_SPORTS_BASE + "/api/sports/live/" + encodeURIComponent(entries[r].slug) + "?t=" + Date.now(),
+            method: "GET",
+            headers: FILM4K_SPORTS_HEADERS
+        });
+    }
+    var responses = [];
+    var detailOk = false;
+    if (requests.length && typeof fetchAll === "function") {
+        try {
+            var batch = fetchAll(requests, { timeout: 8000 });
+            if (batch && batch.length === requests.length) responses = batch;
+        } catch (e) {}
+    }
+    if (!responses.length && requests.length && typeof httpRequest === "function") {
+        for (var q = 0; q < requests.length; q++) {
+            try {
+                responses.push(httpRequest(requests[q].url, {
+                    method: "GET",
+                    headers: FILM4K_SPORTS_HEADERS,
+                    timeout: 5000
+                }));
+            } catch (e) {
+                responses.push(null);
+            }
+        }
+    }
+    var chBySlug = {};
+    for (var z = 0; z < entries.length; z++) {
+        var resp = responses[z];
+        if (!resp || !resp.isSuccessful) continue;
+        var d = safeJson(resp.body, null);
+        if (!d) continue;
+        detailOk = true;
+        var allCh = f4kNormalizeChannels(d.channels);
+        var hls = [], dash = [];
+        for (var cc = 0; cc < allCh.length; cc++) {
+            if (allCh[cc].dash) dash.push(allCh[cc]); else hls.push(allCh[cc]);
+        }
+        var aliveHls = f4kProbeHls(hls);
+        var aliveDash = [];
+        if (!aliveHls.length && dash.length) {
+            for (var dd = 0; dd < dash.length && dd < 3; dd++) {
+                if (f4kProbeDash(dash[dd])) aliveDash.push(dash[dd]);
+            }
+        }
+        var playable = aliveHls.concat(aliveDash);
+        if (playable.length) chBySlug[entries[z].slug] = f4kOrderChannels(playable);
+    }
+
+    var cards = [];
+    for (var k = 0; k < entries.length; k++) {
+        var it = entries[k];
+        var chans = chBySlug[it.slug] || [];
+        // Đã kiểm tra được API mà trận không có luồng → ẩn hẳn.
+        if (detailOk && !chans.length) continue;
+        var home = String(it.home || "").trim();
+        var away = String(it.away || "").trim();
+        var league = String(it.league || "").trim();
+        var sport = String(it.sport || "").trim();
+        var title = (home && away) ? (home + " vs " + away) : (home || away || league || "Trực tiếp");
+        var thumb = it.homeFlag || it.awayFlag || FILM4K_SPORTS_LOGO;
+        var item = {
+            key: "f4k:" + it.slug,
+            slug: it.slug,
+            match_slug: it.slug,
+            title: title,
+            thumb: thumb,
+            home_name: home,
+            away_name: away,
+            home_logo: it.homeFlag || "",
+            away_logo: it.awayFlag || "",
+            home_score: cleanScore(it.homeScore),
+            away_score: cleanScore(it.awayScore),
+            league_name: league,
+            sport: sport,
+            match_status: "LIVE",
+            source: "film4k",
+            page_url: FILM4K_SPORTS_PAGE
+        };
+        var base = {
+            kind: "film4k",
+            source: "film4k",
+            sport: sport,
+            title: "Live Sport Tổng Hợp",
+            logo: FILM4K_SPORTS_LOGO,
+            clicked: item.key,
+            lazy: false,
+            items: [item]
+        };
+        cards.push({
+            id: "vx-f4k-" + it.slug,
+            title: title,
+            posterUrl: thumb,
+            description: "LIVE • " + (league || f4kSportLabel(sport)) + (chans.length ? " • " + chans.length + " luồng" : ""),
+            quality: "LIVE",
+            episode_current: "LIVE",
+            isCategory: false,
+            sport: sport,
+            datasend: payloadFor(base, item.key),
+            home_name: home,
+            away_name: away,
+            home_logo: it.homeFlag || "",
+            away_logo: it.awayFlag || "",
+            home_score: cleanScore(it.homeScore),
+            away_score: cleanScore(it.awayScore),
+            league_name: league,
+            match_status: "LIVE"
+        });
+    }
+    return JSON.stringify({
+        items: cards,
+        pagination: { currentPage: 1, totalPages: 1, totalItems: cards.length, itemsPerPage: 60 }
+    });
+}
+
 function parseD1List(html, apiUrl) {
     var data = safeJson(html, null);
     if (!data && typeof httpRequest === "function") {
@@ -687,18 +1157,56 @@ function parseD1List(html, apiUrl) {
         logo: baseItems.length ? (baseItems[0].thumb || GAVANG_LOGO) : GAVANG_LOGO,
         items: baseItems
     };
+    var needGavang = false;
+    for (var g = 0; g < baseItems.length; g++) {
+        if (String(baseItems[g].source || "").toLowerCase() === "gavang") { needGavang = true; break; }
+    }
+    var gvLookup = needGavang ? d1GavangLookup() : {};
     var items = [];
     for (var j = 0; j < baseItems.length; j++) {
         var m = baseItems[j];
+        var gv = gvLookup[m.match_key] || null;
+        var hn = gv ? (gv.home_name || "") : "";
+        var an = gv ? (gv.away_name || "") : "";
+        var hl = gv ? (gv.home_logo || "") : (m.thumb || "");
+        var al = gv ? (gv.away_logo || "") : "";
+        var hs = gv ? (gv.home_score || "") : "";
+        var as = gv ? (gv.away_score || "") : "";
+        var lg = gv ? (gv.league_name || "") : "";
+        if (!hn && !an) {
+            var teams = d1SplitTitle(m.title);
+            hn = teams.home;
+            an = teams.away;
+            if (!hl) hl = m.thumb || "";
+        }
+        if (hn && !hl) hl = teamBadgeFor(hn) || (m.thumb || defaultTeamLogo(m.sport));
+        if (an && !al) al = teamBadgeFor(an) || defaultTeamLogo(m.sport);
+        m.home_name = hn;
+        m.away_name = an;
+        m.home_logo = hl;
+        m.away_logo = al;
+        m.home_score = hs;
+        m.away_score = as;
+        m.league_name = lg;
+        m.match_status = "LIVE";
         items.push({
             id: "vx-d1-" + hashKey(m.key),
-            title: m.title,
-            posterUrl: m.thumb || GAVANG_LOGO,
+            title: (hn && an) ? (hn + " vs " + an) : (m.title || "Trực tiếp"),
+            posterUrl: hl || m.thumb || GAVANG_LOGO,
             description: "LIVE • " + (m.source || "VAX") + " • " + m.streams.length + " server",
             quality: "LIVE",
             episode_current: "LIVE",
             isCategory: false,
-            datasend: payloadFor(base, m.key)
+            sport: m.sport || "",
+            datasend: payloadFor(base, m.key),
+            home_name: hn,
+            away_name: an,
+            home_logo: hl,
+            away_logo: al,
+            home_score: hs,
+            away_score: as,
+            league_name: lg,
+            match_status: "LIVE"
         });
     }
     return JSON.stringify({
@@ -748,10 +1256,14 @@ function parseGavangList(html, sport) {
         var block = html.substring(cardStart >= 0 ? cardStart : it.index, nextStart);
 
         if (!/bals-live-match/.test(block)) continue;
+        // Card không có streamer / không có nguồn phát → ẩn luôn, tránh mở ra mới báo lỗi.
+        var streamerIds = decodeEntities(matchAttr(block, /data-streamer-ids="([^"]*)"/));
+        if (!streamerIds || streamerIds.replace(/\s+/g, "") === "[]") continue;
         seen[it.url] = true;
 
         var league = matchText(block, /<span[^>]*class="[^"]*bals-competition-name[^"]*"[^>]*>([\s\S]*?)<\/span>/);
-        var poster = normalizeLink(firstTeamLogo(block)) || GAVANG_LOGO;
+        var meta = gavangTeamMeta(block);
+        var poster = meta.homeLogo || normalizeLink(firstTeamLogo(block)) || GAVANG_LOGO;
         var statusName = matchText(block, /<span[^>]*class="[^"]*bals-status-name[^"]*"[^>]*>([\s\S]*?)<\/span>/);
         var elapsed = matchText(block, /<span[^>]*class="[^"]*bals-elapsed-time[^"]*"[^>]*>([\s\S]*?)<\/span>/);
         var date = "";
@@ -761,6 +1273,7 @@ function parseGavangList(html, sport) {
         var liveMeta = statusName || "LIVE";
         if (elapsed && elapsed !== "-") liveMeta += " " + elapsed;
         var title = it.title.replace(/\s+lúc\s+\d{1,2}:\d{2}.*$/i, "");
+        if (meta.homeName && meta.awayName) title = meta.homeName + " vs " + meta.awayName;
 
         matches.push({
             key: it.url,
@@ -770,7 +1283,15 @@ function parseGavangList(html, sport) {
             league: league || (it.kind === "basketball" ? "Bóng rổ" : "Bóng đá"),
             description: (league ? league : (it.kind === "basketball" ? "Bóng rổ" : "Bóng đá")) + " • " + liveMeta + (date ? " • " + date : ""),
             source: "gavang",
-            sport: sport
+            sport: sport,
+            homeName: meta.homeName,
+            awayName: meta.awayName,
+            homeLogo: meta.homeLogo,
+            awayLogo: meta.awayLogo,
+            homeScore: meta.homeScore,
+            awayScore: meta.awayScore,
+            leagueLogo: meta.leagueLogo,
+            matchStatus: liveMeta
         });
     }
 
@@ -782,7 +1303,7 @@ function parseGavangList(html, sport) {
         title: folderTitle,
         logo: GAVANG_LOGO,
         items: matches.map(function (m) {
-            return { url: m.url, title: m.title, thumb: m.thumb, league: m.league };
+            return Object.assign({ url: m.url, title: m.title, thumb: m.thumb, league: m.league }, matchFields(m));
         })
     };
     var items = [];
@@ -796,7 +1317,16 @@ function parseGavangList(html, sport) {
             quality: "LIVE",
             episode_current: "LIVE",
             isCategory: false,
-            datasend: payloadFor(base, mm.url)
+            datasend: payloadFor(base, mm.url),
+            home_name: mm.homeName || "",
+            away_name: mm.awayName || "",
+            home_logo: mm.homeLogo || "",
+            away_logo: mm.awayLogo || "",
+            home_score: mm.homeScore != null ? String(mm.homeScore) : "",
+            away_score: mm.awayScore != null ? String(mm.awayScore) : "",
+            league_name: mm.league || "",
+            league_logo: mm.leagueLogo || "",
+            match_status: mm.matchStatus || ""
         });
     }
     return JSON.stringify({
@@ -875,7 +1405,15 @@ function parsePhalangList(sport, page, folderTitle) {
             league: it.league || "",
             description: (it.league || "") + (time ? " • " + time : "") + (it.is_live ? " • LIVE" : ""),
             source: "phalang",
-            sport: String(sport || "").toLowerCase()
+            sport: String(sport || "").toLowerCase(),
+            homeName: it.team_1 || "",
+            awayName: it.team_2 || "",
+            homeLogo: normalizeLink(it.team_1_logo || "") || "",
+            awayLogo: normalizeLink(it.team_2_logo || "") || "",
+            homeScore: it.team_1_goal != null ? String(it.team_1_goal) : (it.home_score != null ? String(it.home_score) : ""),
+            awayScore: it.team_2_goal != null ? String(it.team_2_goal) : (it.away_score != null ? String(it.away_score) : ""),
+            leagueLogo: normalizeLink(it.league_logo || it.competition_logo || "") || "",
+            matchStatus: it.is_live ? "LIVE" : ""
         });
     }
     var integratedMatches = [];
@@ -883,6 +1421,8 @@ function parsePhalangList(sport, page, folderTitle) {
         if (matches[im].live_integrated) integratedMatches.push(matches[im]);
     }
     if (integratedMatches.length) matches = integratedMatches;
+    // Chỉ giữ trận có URL stream trực tiếp còn sống (probe batch, có cache).
+    matches = filterAliveMatches(matches, "phalang");
     var folderName = folderTitle || "Phá Làng TV";
     var base = {
         kind: "folder",
@@ -891,7 +1431,7 @@ function parsePhalangList(sport, page, folderTitle) {
         title: folderName,
         logo: PHALANG_LOGO,
         items: matches.map(function (m) {
-            return {
+            return Object.assign({
                 key: m.key,
                 match_id: m.match_id,
                 url: m.url,
@@ -901,7 +1441,7 @@ function parsePhalangList(sport, page, folderTitle) {
                 thumb: m.thumb,
                 league: m.league,
                 source_live: m.source_live
-            };
+            }, matchFields(m));
         })
     };
     var items = [];
@@ -915,7 +1455,16 @@ function parsePhalangList(sport, page, folderTitle) {
             quality: "LIVE",
             episode_current: "LIVE",
             isCategory: false,
-            datasend: payloadFor(base, mm.key)
+            datasend: payloadFor(base, mm.key),
+            home_name: mm.homeName || "",
+            away_name: mm.awayName || "",
+            home_logo: mm.homeLogo || "",
+            away_logo: mm.awayLogo || "",
+            home_score: mm.homeScore != null ? String(mm.homeScore) : "",
+            away_score: mm.awayScore != null ? String(mm.awayScore) : "",
+            league_name: mm.league || "",
+            league_logo: mm.leagueLogo || "",
+            match_status: mm.matchStatus || ""
         });
     }
     var total = parseInt(json.total, 10) || items.length;
@@ -982,6 +1531,7 @@ function parseChuoichienList(sport, page, folderTitle) {
         var thumb = normalizeLink((home && home.logo) || (away && away.logo) || (m.league && m.league.logo) || "") || CHUOICHIEN_LOGO;
         var time = formatPhalangTime(m.matchTime);
         var status = m.status ? String(m.status).toUpperCase() : "LIVE";
+        if (/UPCOMING|SCHEDULED|SẮP|SAP|NOT\s*STARTED/i.test(status)) continue;
         var pageUrl = CHUOICHIEN_BASE + "/live/" + encodeURIComponent(String(m.externalId || m._id || ""));
         var key = "chuoichien:" + String(m._id || m.externalId || title);
 
@@ -994,10 +1544,19 @@ function parseChuoichienList(sport, page, folderTitle) {
             page_url: pageUrl,
             source: "chuoichien",
             sport: sport || String(m.sport || "").toLowerCase(),
-            description: (league ? league + " • " : "") + (time ? time + " • " : "") + status + " • " + streams.length + " server"
+            description: (league ? league + " • " : "") + (time ? time + " • " : "") + status + " • " + streams.length + " server",
+            homeName: (home && home.name) || "",
+            awayName: (away && away.name) || "",
+            homeLogo: normalizeLink((home && home.logo) || "") || "",
+            awayLogo: normalizeLink((away && away.logo) || "") || "",
+            homeScore: m.homeScore != null ? String(m.homeScore) : (m.home_score != null ? String(m.home_score) : ""),
+            awayScore: m.awayScore != null ? String(m.awayScore) : (m.away_score != null ? String(m.away_score) : ""),
+            leagueLogo: normalizeLink((m.league && m.league.logo) || "") || "",
+            matchStatus: status
         });
     }
 
+    matches = filterAliveMatches(matches, "chuoichien");
     var base = {
         kind: "folder",
         source: "chuoichien",
@@ -1013,7 +1572,16 @@ function parseChuoichienList(sport, page, folderTitle) {
                 streams: m.streams,
                 page_url: m.page_url,
                 source: m.source,
-                sport: m.sport
+                sport: m.sport,
+                home_name: m.homeName || "",
+                away_name: m.awayName || "",
+                home_logo: m.homeLogo || "",
+                away_logo: m.awayLogo || "",
+                home_score: m.homeScore != null ? String(m.homeScore) : "",
+                away_score: m.awayScore != null ? String(m.awayScore) : "",
+                league_name: m.league || "",
+                league_logo: m.leagueLogo || "",
+                match_status: m.matchStatus || ""
             };
         })
     };
@@ -1028,7 +1596,16 @@ function parseChuoichienList(sport, page, folderTitle) {
             quality: "LIVE",
             episode_current: "LIVE",
             isCategory: false,
-            datasend: payloadFor(base, mm.key)
+            datasend: payloadFor(base, mm.key),
+            home_name: mm.homeName || "",
+            away_name: mm.awayName || "",
+            home_logo: mm.homeLogo || "",
+            away_logo: mm.awayLogo || "",
+            home_score: mm.homeScore != null ? String(mm.homeScore) : "",
+            away_score: mm.awayScore != null ? String(mm.awayScore) : "",
+            league_name: mm.league || "",
+            league_logo: mm.leagueLogo || "",
+            match_status: mm.matchStatus || ""
         });
     }
     var pg = json.pagination || {};
@@ -1149,6 +1726,14 @@ function parseColatvList(html, sport, page, folderTitle) {
             sport: sport,
             start: start,
             live: live,
+            homeName: home,
+            awayName: away,
+            homeLogo: normalizeLink(m.homeTeamLogo || (m.home_team && m.home_team.logo) || "") || "",
+            awayLogo: normalizeLink(m.awayTeamLogo || (m.away_team && m.away_team.logo) || "") || "",
+            homeScore: m.homeScore != null ? String(m.homeScore) : (m.home_score != null ? String(m.home_score) : ""),
+            awayScore: m.awayScore != null ? String(m.awayScore) : (m.away_score != null ? String(m.away_score) : ""),
+            leagueLogo: normalizeLink(m.competitionLogo || (m.competition && m.competition.logo) || "") || "",
+            matchStatus: live ? "LIVE" : "Sắp diễn ra",
             description: (league ? league + " • " : "") + (time ? time + " • " : "") + (live ? "LIVE" : "Sắp diễn ra") + " • " + streams.length + " server"
         });
     }
@@ -1176,7 +1761,16 @@ function parseColatvList(html, sport, page, folderTitle) {
                 source: m.source,
                 sport: m.sport,
                 start: m.start,
-                live: m.live
+                live: m.live,
+                home_name: m.homeName || "",
+                away_name: m.awayName || "",
+                home_logo: m.homeLogo || "",
+                away_logo: m.awayLogo || "",
+                home_score: m.homeScore != null ? String(m.homeScore) : "",
+                away_score: m.awayScore != null ? String(m.awayScore) : "",
+                league_name: m.league || "",
+                league_logo: m.leagueLogo || "",
+                match_status: m.matchStatus || ""
             };
         })
     };
@@ -1191,7 +1785,16 @@ function parseColatvList(html, sport, page, folderTitle) {
             quality: "LIVE",
             episode_current: mm.live ? "LIVE" : "Sắp diễn ra",
             isCategory: false,
-            datasend: payloadFor(base, mm.key)
+            datasend: payloadFor(base, mm.key),
+            home_name: mm.homeName || "",
+            away_name: mm.awayName || "",
+            home_logo: mm.homeLogo || "",
+            away_logo: mm.awayLogo || "",
+            home_score: mm.homeScore != null ? String(mm.homeScore) : "",
+            away_score: mm.awayScore != null ? String(mm.awayScore) : "",
+            league_name: mm.league || "",
+            league_logo: mm.leagueLogo || "",
+            match_status: mm.matchStatus || ""
         });
     }
     return JSON.stringify({
@@ -1314,10 +1917,19 @@ function parseS8tvList(html, page, folderTitle) {
             sport: "football",
             start: start,
             live: live,
+            homeName: left.name || "",
+            awayName: right.name || "",
+            homeLogo: normalizeLink(left.avatar_url || "") || "",
+            awayLogo: normalizeLink(right.avatar_url || "") || "",
+            homeScore: left.score != null ? String(left.score) : (f.home_score != null ? String(f.home_score) : ""),
+            awayScore: right.score != null ? String(right.score) : (f.away_score != null ? String(f.away_score) : ""),
+            leagueLogo: normalizeLink(comp.avatar_url || "") || "",
+            matchStatus: live ? "LIVE" : "Sắp diễn ra",
             description: (league ? league + " • " : "") + (time ? time + " • " : "") + (live ? "LIVE" : "Sắp diễn ra")
         });
     }
 
+    matches = filterAliveMatches(matches, "s8tv");
     matches.sort(function (a, b) {
         if (a.live !== b.live) return a.live ? -1 : 1;
         return (a.start || 0) - (b.start || 0);
@@ -1343,7 +1955,16 @@ function parseS8tvList(html, page, folderTitle) {
                 source: m.source,
                 sport: m.sport,
                 start: m.start,
-                live: m.live
+                live: m.live,
+                home_name: m.homeName || "",
+                away_name: m.awayName || "",
+                home_logo: m.homeLogo || "",
+                away_logo: m.awayLogo || "",
+                home_score: m.homeScore != null ? String(m.homeScore) : "",
+                away_score: m.awayScore != null ? String(m.awayScore) : "",
+                league_name: m.league || "",
+                league_logo: m.leagueLogo || "",
+                match_status: m.matchStatus || ""
             };
         })
     };
@@ -1358,7 +1979,16 @@ function parseS8tvList(html, page, folderTitle) {
             quality: "LIVE",
             episode_current: mm.live ? "LIVE" : "Sắp diễn ra",
             isCategory: false,
-            datasend: payloadFor(base, mm.key)
+            datasend: payloadFor(base, mm.key),
+            home_name: mm.homeName || "",
+            away_name: mm.awayName || "",
+            home_logo: mm.homeLogo || "",
+            away_logo: mm.awayLogo || "",
+            home_score: mm.homeScore != null ? String(mm.homeScore) : "",
+            away_score: mm.awayScore != null ? String(mm.awayScore) : "",
+            league_name: mm.league || "",
+            league_logo: mm.leagueLogo || "",
+            match_status: mm.matchStatus || ""
         });
     }
     return JSON.stringify({
@@ -1470,6 +2100,14 @@ function saoketvNormalizeMatch(match, relation) {
         sport: "football",
         start: start,
         live: live,
+        homeName: home.name || "",
+        awayName: away.name || "",
+        homeLogo: normalizeLink(home.logo || "") || "",
+        awayLogo: normalizeLink(away.logo || "") || "",
+        homeScore: info.homeScore != null ? String(info.homeScore) : (info.home_score != null ? String(info.home_score) : ""),
+        awayScore: info.awayScore != null ? String(info.awayScore) : (info.away_score != null ? String(info.away_score) : ""),
+        leagueLogo: normalizeLink(comp.logo || "") || "",
+        matchStatus: live ? "LIVE" : "Sắp diễn ra",
         description: (comp.name ? comp.name + " • " : "") + (time ? time + " • " : "") + (live ? "LIVE" : "Sắp diễn ra") + " • " + streams.length + " server"
     };
 }
@@ -1484,6 +2122,7 @@ function parseSaoketvList(html, page, folderTitle) {
         var m = saoketvNormalizeMatch(list[i], data.relation || {});
         if (m) matches.push(m);
     }
+    matches = filterAliveMatches(matches, "saoketv");
     matches.sort(function (a, b) {
         if (a.live !== b.live) return a.live ? -1 : 1;
         return (a.start || 0) - (b.start || 0);
@@ -1507,7 +2146,16 @@ function parseSaoketvList(html, page, folderTitle) {
                 source: m.source,
                 sport: m.sport,
                 start: m.start,
-                live: m.live
+                live: m.live,
+                home_name: m.homeName || "",
+                away_name: m.awayName || "",
+                home_logo: m.homeLogo || "",
+                away_logo: m.awayLogo || "",
+                home_score: m.homeScore != null ? String(m.homeScore) : "",
+                away_score: m.awayScore != null ? String(m.awayScore) : "",
+                league_name: m.league || "",
+                league_logo: m.leagueLogo || "",
+                match_status: m.matchStatus || ""
             };
         })
     };
@@ -1522,7 +2170,16 @@ function parseSaoketvList(html, page, folderTitle) {
             quality: "LIVE",
             episode_current: mm.live ? "LIVE" : "Sắp diễn ra",
             isCategory: false,
-            datasend: payloadFor(base, mm.key)
+            datasend: payloadFor(base, mm.key),
+            home_name: mm.homeName || "",
+            away_name: mm.awayName || "",
+            home_logo: mm.homeLogo || "",
+            away_logo: mm.awayLogo || "",
+            home_score: mm.homeScore != null ? String(mm.homeScore) : "",
+            away_score: mm.awayScore != null ? String(mm.awayScore) : "",
+            league_name: mm.league || "",
+            league_logo: mm.leagueLogo || "",
+            match_status: mm.matchStatus || ""
         });
     }
     var total = parseInt(data.total, 10) || matches.length;
@@ -3092,7 +3749,7 @@ function parseStrmfreeList(html, mode, page, folderTitle) {
         kind: "folder",
         source: "strmfree",
         sport: wantSport || "multi",
-        title: folderTitle || (wantLive ? "StreamFree • LIVE" : "StreamFree"),
+        title: folderTitle || (wantLive ? "StreamFree" : "StreamFree"),
         logo: STREAMFREE_LOGO,
         items: baseItems
     };
@@ -3382,6 +4039,11 @@ function parsePitsportList(html, mode, page, folderTitle) {
             ? ("Lịch: " + (timeStr || "Sắp phát") + (it.hasVideo ? " • Có sẵn" : ""))
             : (league + (timeStr ? " • " + timeStr : ""));
 
+        var tt = d1SplitTitle(rawTitle);
+        var matchHome = (!isUpcoming && tt.home) ? tt.home : "";
+        var matchAway = (!isUpcoming && tt.away) ? tt.away : "";
+        if (!matchHome || !matchAway) { matchHome = ""; matchAway = ""; }
+
         baseItems.push({
             key: "pitsport:" + progId,
             program_id: progId,
@@ -3397,7 +4059,11 @@ function parsePitsportList(html, mode, page, folderTitle) {
             sport: String(it.competitionSlug || league || "multi").toLowerCase(),
             isUpcoming: isUpcoming,
             hasVideo: !!it.hasVideo,
-            streams: []
+            streams: [],
+            home_name: matchHome,
+            away_name: matchAway,
+            league_name: league || "",
+            match_status: isUpcoming ? "" : "LIVE"
         });
     }
 
@@ -3419,14 +4085,19 @@ function parsePitsportList(html, mode, page, folderTitle) {
             : ("LIVE • " + (m.league || "PitSport") + (m.time ? " • " + m.time : "") + " • PitSport");
         items.push({
             id: "vx-pitsport-" + m.program_id,
-            title: m.title,
+            title: (m.home_name && m.away_name) ? (m.home_name + " vs " + m.away_name) : m.title,
             posterUrl: m.thumb || PITSPORT_LOGO,
             description: desc,
             quality: m.league || (m.isUpcoming ? "UPCOMING" : "LIVE"),
             episode_current: epCur,
             isCategory: false,
             isUpcoming: m.isUpcoming,
-            datasend: payloadFor(base, m.key)
+            sport: m.sport || "",
+            datasend: payloadFor(base, m.key),
+            home_name: m.home_name || "",
+            away_name: m.away_name || "",
+            league_name: m.league_name || m.league || "",
+            match_status: m.match_status || ""
         });
     }
 
@@ -3505,7 +4176,7 @@ function pitsportCollectEmbedUrls(data, out) {
     if (d.program && typeof d.program === "object") collectVideo(d.program.video);
 }
 
-function pitsportResolveStreams(programId, pageUrl) {
+function pitsportEmbedList(programId, pageUrl) {
     var pid = String(programId || "").trim();
     if (!pid && pageUrl) {
         var pm = String(pageUrl).match(/\/programs\/(\d+)/i);
@@ -3531,13 +4202,20 @@ function pitsportResolveStreams(programId, pageUrl) {
             pitsportCollectEmbedUrls(vPlay, embeds);
         }
     }
+    return embeds;
+}
 
+function pitsportResolveStreams(programId, pageUrl) {
+    var embeds = pitsportEmbedList(programId, pageUrl);
     var out = [];
     var seen = {};
     for (var k = 0; k < embeds.length && out.length < VIRTUAL_SERVERS; k++) {
-        var st = pitsportWatchStream(embeds[k]);
+        var embed = embeds[k];
+        if (!/\/embed\//i.test(embed)) continue; // chỉ nhận embed chuẩn, bỏ chat/iframe phụ
+        var st = pitsportWatchStream(embed);
         if (st && st.url && !seen[st.url]) {
             seen[st.url] = true;
+            st.embed = embed;
             out.push(st);
         }
     }
@@ -3571,6 +4249,21 @@ function motomundoResolveStreams() {
     return normalizeStreams(out);
 }
 
+function isMediaSegment(body) {
+    body = String(body || "");
+    if (body.length < 8) return false;
+    /* MPEG-TS: tìm 3 sync byte 0x47 cách nhau 188 byte. */
+    var maxScan = Math.min(body.length - 376, 512);
+    for (var i = 0; i < maxScan; i++) {
+        if (body.charCodeAt(i) === 0x47 && body.charCodeAt(i + 188) === 0x47 && body.charCodeAt(i + 376) === 0x47) return true;
+    }
+    /* fMP4: box type ở đầu segment. */
+    var head = body.slice(0, 64);
+    if (head.indexOf("ftyp") >= 0 || head.indexOf("styp") >= 0 || head.indexOf("moof") >= 0 || head.indexOf("mdat") >= 0) return true;
+    /* Còn lại (PNG/JPEG/GIF/WebP/HTML...) coi như không phải media thật. */
+    return false;
+}
+
 function probePlayableHls(candidates, referer) {
     var out = [];
     if (typeof httpRequest !== "function") return out;
@@ -3589,21 +4282,11 @@ function probePlayableHls(candidates, referer) {
                 break;
             }
             if (!seg) continue;
+            /* Tonzoidio hay trỏ segment sang tiktokcdn = ảnh PNG (không phải media). */
+            if (/tiktokcdn\.com/i.test(seg)) continue;
             var sr = httpRequest(seg, { method: "GET", headers: headers, timeout: 5000 });
             if (!isHttpSuccess(sr)) continue;
-            var body = String(sr.body || "");
-            var magic = body.slice(0, 16);
-            /* Nếu là WebP thuần không có MPEG-TS sync byte 0x47 thì mới bỏ */
-            if (/^RIFF[\s\S]{4}WEBP/i.test(magic)) {
-                var isFakeTs = false;
-                for (var wi = 12; wi < Math.min(body.length - 376, 512); wi++) {
-                    if (body.charCodeAt(wi) === 0x47 && body.charCodeAt(wi + 188) === 0x47 && body.charCodeAt(wi + 376) === 0x47) {
-                        isFakeTs = true;
-                        break;
-                    }
-                }
-                if (!isFakeTs) continue;
-            }
+            if (!isMediaSegment(String(sr.body || ""))) continue;
             out.push({ url: u, headers: headers });
         } catch (e) {}
     }
@@ -3626,28 +4309,58 @@ function playMotomundo(p, n) {
     return streamJson(pick ? pick.url : BLANK_VIDEO, pick ? pick.headers : null, !pick);
 }
 
+/* JS dọn trang embed PitSport: chỉ giữ khung player (video/canvas), ẩn overlay/ads/chat/iframe lạ,
+   phóng to full màn. In qua header Custom-Js → EmbedPlayerView bơm vào WebView. */
+var PITSPORT_CLEAN_JS = [
+    "(function(){",
+    "if(window.__vaxClean)return;window.__vaxClean=true;",
+    "function pick(){var v=document.querySelector('video')||document.querySelector('canvas');if(!v)return null;var el=v,best=v;for(var i=0;i<7&&el;i++){el=el.parentElement;if(!el||el===document.body)break;var r=el.getBoundingClientRect();if(r.width>=300&&r.height>=150)best=el;}return best;}",
+    "function hide(n){try{n.style.setProperty('display','none','important');n.style.setProperty('pointer-events','none','important');}catch(e){}}",
+    "function clean(){var root=pick();if(!root)return;var all=document.body?document.body.querySelectorAll('*'):[];for(var i=0;i<all.length;i++){var n=all[i];if(root===n||root.contains(n)||n.contains(root))continue;var cs=getComputedStyle(n);var z=parseInt(cs.zIndex,10)||0;if(cs.position==='fixed'||(cs.position==='absolute'&&z>=5&&n.offsetWidth*n.offsetHeight>10000))hide(n);}var fr=document.querySelectorAll('iframe');for(var j=0;j<fr.length;j++){if(!root.contains(fr[j]))hide(fr[j]);}if(document.body){var kids=Array.prototype.slice.call(document.body.children);for(var k=0;k<kids.length;k++){var c=kids[k];if(c===root||c.contains(root)||root.contains(c))continue;hide(c);}}try{if(root.parentElement!==document.body&&document.body)document.body.appendChild(root);}catch(e){}try{root.style.setProperty('position','fixed','important');root.style.setProperty('left','0','important');root.style.setProperty('top','0','important');root.style.setProperty('width','100vw','important');root.style.setProperty('height','100vh','important');root.style.setProperty('z-index','2147483647','important');root.style.setProperty('background','#000','important');var m=root.querySelector('video,canvas');if(m){m.style.setProperty('width','100%','important');m.style.setProperty('height','100%','important');m.style.setProperty('object-fit','contain','important');}}catch(e){}try{if(document.documentElement){document.documentElement.style.margin='0';document.documentElement.style.background='#000';document.documentElement.style.overflow='hidden';}if(document.body){document.body.style.margin='0';document.body.style.background='#000';document.body.style.overflow='hidden';}}catch(e){}try{if(window.VaxEmbed&&window.VaxEmbed.onPlaying)window.VaxEmbed.onPlaying();}catch(e){}}",
+    "['DOMContentLoaded','load'].forEach(function(e){document.addEventListener(e,clean,true);});",
+    "var n=0,t=setInterval(function(){clean();if(++n>60)clearInterval(t);},500);",
+    "})();"
+].join("");
+
 function playPitsport(p, n) {
     var progId = String(p.program_id || p.match_id || "");
     var pageUrl = p.page_url || (progId ? (PITSPORT_BASE + "/programs/" + progId) : PITSPORT_BASE);
+    var referer = PITSPORT_EMBD_ORIGIN + "/";
     var streams = normalizeStreams(p.streams);
-    if (!streams.length) {
-        streams = pitsportResolveStreams(progId, pageUrl);
-    }
-    if (!streams.length) return streamJson(BLANK_VIDEO, null, true);
+    if (!streams.length) streams = pitsportResolveStreams(progId, pageUrl);
 
     var candidates = [];
+    var embedFallback = "";
     for (var i = 0; i < streams.length; i++) {
         var u = streams[i] && streams[i].url;
         if (u && candidates.indexOf(u) < 0) candidates.push(u);
+        if (!embedFallback && streams[i] && streams[i].embed) embedFallback = streams[i].embed;
     }
-    if (!candidates.length) return streamJson(BLANK_VIDEO, null, true);
+    if (!embedFallback) {
+        var embeds = pitsportEmbedList(progId, pageUrl);
+        for (var e = 0; e < embeds.length; e++) {
+            if (/\/embed\//i.test(embeds[e])) { embedFallback = embeds[e]; break; }
+        }
+    }
 
-    var referer = PITSPORT_EMBD_ORIGIN + "/";
-    var pick = candidates[(n - 1) % candidates.length];
-    if (pick && !p.isUpcoming) {
-        reportAlive("pitsport", p.sport || "multi", pageUrl, p.title || "", p.thumb || "", [{ url: pick, headers: mediaHeaders(referer) }], referer);
+    /* Chỉ nhận HLS có segment media thật (TS/fMP4). Tonzoidio hay trả
+       segment ảnh PNG -> ExoPlayer báo "Cannot find sync byte". */
+    var alive = candidates.length ? probePlayableHls(candidates.slice(0, 2), referer) : [];
+    var pick = alive.length ? alive[(n - 1) % alive.length] : null;
+    if (pick) {
+        if (!p.isUpcoming) reportAlive("pitsport", p.sport || "multi", pageUrl, p.title || "", p.thumb || "", [{ url: pick.url, headers: pick.headers }], referer);
+        return streamJson(pick.url, pick.headers, false);
     }
-    return streamJson(pick || BLANK_VIDEO, mediaHeaders(referer), !pick);
+    /* Fallback: mở trang embed của PitSport trong WebView (player wasm của họ). */
+    if (embedFallback) {
+        var eh = mediaHeaders(referer);
+        eh["Custom-Js"] = PITSPORT_CLEAN_JS;
+        /* No-Sniff: đừng để app chạy WebViewSniffer bắt m3u8 ảnh-PNG rồi đưa ExoPlayer;
+           mở thẳng trang embed trong EmbedPlayerView (wasm tự phát + JS dọn quảng cáo). */
+        eh["No-Sniff"] = "1";
+        return streamJsonEmbed(embedFallback, eh);
+    }
+    return streamJson(BLANK_VIDEO, null, true);
 }
 
 function motomundoList() {
@@ -4645,6 +5358,17 @@ function buildEpisode(folder, m, idx) {
             });
         }
         epId = ids[0].url;
+    } else if (source === "film4k") {
+        var f4kSlug = m.match_slug || m.slug || "";
+        if (!f4kSlug) return null;
+        for (var nf = 1; nf <= VIRTUAL_SERVERS; nf++) {
+            ids.push({
+                name: "Server " + nf,
+                url: FILM4K_SPORTS_BASE + "/api/sports/live/" + encodeURIComponent(f4kSlug) +
+                    "?server=" + nf + "&t=" + Date.now()
+            });
+        }
+        epId = ids[0].url;
     } else if (source === "d1") {
         var streams = normalizeStreams(m.streams);
         if (!streams.length) return null;
@@ -4711,6 +5435,27 @@ function buildEpisode(folder, m, idx) {
         epId = ids[0].url;
     }
 
+    var epHome = m.home_name || "";
+    var epAway = m.away_name || "";
+    var epHomeLogo = m.home_logo || "";
+    var epAwayLogo = m.away_logo || "";
+    if (!epHome && !epAway) {
+        var tt = d1SplitTitle(m.title || "");
+        epHome = tt.home;
+        epAway = tt.away;
+    }
+    // Chỉ coi là trận đấu khi tách được ĐỦ 2 đội; ngược lại để card thường.
+    if (!epHome || !epAway) {
+        epHome = "";
+        epAway = "";
+        epHomeLogo = "";
+        epAwayLogo = "";
+    } else {
+        var epSport = folder.sport || m.sport || "";
+        if (!epHomeLogo) epHomeLogo = teamBadgeFor(epHome) || m.thumb || defaultTeamLogo(epSport);
+        if (!epAwayLogo) epAwayLogo = teamBadgeFor(epAway) || defaultTeamLogo(epSport);
+    }
+
     return {
         name: pad2(idx + 1) + ". " + (m.title || ("Trận " + (idx + 1))) + (m.stream_label ? " • " + m.stream_label : ""),
         slug: "tran-" + (idx + 1),
@@ -4718,7 +5463,16 @@ function buildEpisode(folder, m, idx) {
         thumb: m.thumb || folder.logo || "",
         id: epId,
         datasend: ds,
-        ids: ids
+        ids: ids,
+        home_name: epHome,
+        away_name: epAway,
+        home_logo: epHomeLogo,
+        away_logo: epAwayLogo,
+        home_score: m.home_score != null ? String(m.home_score) : "",
+        away_score: m.away_score != null ? String(m.away_score) : "",
+        league_name: m.league_name || m.league || "",
+        league_logo: m.league_logo || "",
+        match_status: m.match_status || ""
     };
 }
 
@@ -4894,6 +5648,65 @@ function removeD1Stream(stream, p) {
             timeout: 5000
         });
     } catch (e) {}
+}
+
+function playFilm4k(p, n) {
+    var slug = String(p.match_slug || p.slug || "").trim();
+    var rawChannels = (p.channels && isArray(p.channels) && p.channels.length) ? p.channels : null;
+    if (!rawChannels && slug && typeof httpRequest === "function") {
+        try {
+            var res = httpRequest(FILM4K_SPORTS_BASE + "/api/sports/live/" + encodeURIComponent(slug) + "?t=" + Date.now(), {
+                method: "GET",
+                headers: FILM4K_SPORTS_HEADERS,
+                timeout: 15000
+            });
+            var data = (res && res.isSuccessful) ? safeJson(res.body, null) : null;
+            rawChannels = (data && isArray(data.channels)) ? data.channels : [];
+        } catch (e) {}
+    }
+    var allCh = f4kOrderChannels(f4kNormalizeChannels(rawChannels || []));
+    var hls = [], dash = [];
+    for (var i = 0; i < allCh.length; i++) {
+        if (allCh[i].dash) dash.push(allCh[i]); else hls.push(allCh[i]);
+    }
+    // Ưu tiên channel thật sự trả 200; nếu probe lỗi mạng thì dùng toàn bộ.
+    var aliveHls = f4kProbeHls(hls);
+    var aliveDash = [];
+    if (!aliveHls.length) {
+        for (var di = 0; di < dash.length && di < 3; di++) {
+            if (f4kProbeDash(dash[di])) aliveDash.push(dash[di]);
+        }
+    }
+    var channels = aliveHls.length ? aliveHls : (aliveDash.length ? aliveDash : allCh);
+    hls = []; dash = [];
+    for (var ci = 0; ci < channels.length; ci++) {
+        if (channels[ci].dash) dash.push(channels[ci]); else hls.push(channels[ci]);
+    }
+    var pick = hls.length ? hls[(n - 1) % hls.length] : (dash.length ? dash[(n - 1) % dash.length] : null);
+    if (!pick) return streamJson(BLANK_VIDEO, null, true);
+    var headers = FILM4K_STREAM_HEADERS;
+    if (pick.dash) {
+        var out = {
+            url: pick.url,
+            isEmbed: false,
+            mimeType: "application/dash+xml",
+            headers: headers,
+            isLive: true
+        };
+        if (pick.kid && pick.key) {
+            out.drmType = "clearkey";
+            out.drmKid = pick.kid;
+            out.drmKey = pick.key;
+        }
+        return JSON.stringify(out);
+    }
+    return JSON.stringify({
+        url: pick.url,
+        isEmbed: false,
+        mimeType: "application/x-mpegURL",
+        headers: headers,
+        isLive: true
+    });
 }
 
 function playD1(p, n) {
@@ -5179,6 +5992,121 @@ function gavangRuntimeCandidates(html) {
     return out;
 }
 
+/** URL trực tiếp có thể probe từ list (không gồm trang HTML/API). */
+function listCandidateUrls(m) {
+    var out = [];
+    function add(u) {
+        u = normalizeLink(decodeEntities(String(u || "")).replace(/\\\//g, "/"));
+        if (!/^https?:\/\//i.test(u)) return;
+        if (!/\.(m3u8|flv|mp4)(\?|$)/i.test(u)) return;
+        if (out.indexOf(u) < 0) out.push(u);
+    }
+    if (isArray(m.streams)) {
+        for (var i = 0; i < m.streams.length; i++) {
+            var st = m.streams[i];
+            add(st && st.url ? st.url : st);
+        }
+    }
+    if (isArray(m.urls)) {
+        for (var j = 0; j < m.urls.length; j++) add(m.urls[j]);
+    }
+    add(m.source_live || "");
+    return out.slice(0, 2);
+}
+
+/** HEAD check: chỉ cần status + content-type, không tải body. */
+function isAliveHead(res) {
+    if (!isHttpSuccess(res)) return false;
+    var ct = "";
+    if (res.headers) ct = String(res.headers["content-type"] || res.headers["Content-Type"] || "").toLowerCase();
+    if (/mpegurl|vnd\.apple\.mpegurl|video\/x-flv|flv-application|video\/mp4|octet-stream/i.test(ct)) return true;
+    return !ct;
+}
+
+/**
+ * Lọc list theo stream sống/chết, chỉ dùng URL trực tiếp đã có sẵn trong list.
+ * - Chạy batch song song qua native fetchAll (tối đa 8 request/lúc).
+ * - Cache 20s (sống) / 10s (chết) để mở lại folder không probe lại.
+ * - Nếu mạng lỗi/không xác định thì GIỮ item, tránh ẩn nhầm.
+ */
+function filterAliveMatches(matches, source) {
+    if (!isArray(matches) || !matches.length || typeof fetchAll !== "function") return matches;
+    var limit = Math.min(matches.length, 30);
+    var requests = [];
+    var groups = [];
+    var now = Date.now();
+    for (var i = 0; i < limit; i++) {
+        var m = matches[i];
+        var urls = listCandidateUrls(m);
+        if (!urls.length) continue;
+        var cacheKey = "listalive|" + source + "|" + urls.join("|");
+        var cached = PROBE_CACHE[cacheKey];
+        if (cached && cached.exp > now) {
+            groups.push({ m: m, cacheKey: cacheKey, cachedAlive: cached.alive, start: -1, count: 0 });
+            continue;
+        }
+        var referer = m.page_url || m.url || "";
+        var headers = mediaHeaders(referer);
+        var g = { m: m, cacheKey: cacheKey, cachedAlive: null, start: requests.length, count: 0 };
+        for (var u = 0; u < urls.length; u++) {
+            var isFlv = /\.flv(\?|$)/i.test(urls[u]);
+            var h = {};
+            for (var hk in headers) if (Object.prototype.hasOwnProperty.call(headers, hk)) h[hk] = headers[hk];
+            if (!isFlv) h["Range"] = "bytes=0-4095";
+            requests.push({
+                url: urls[u],
+                method: isFlv ? "HEAD" : "GET",
+                headers: h,
+                timeout: isFlv ? 2500 : 3000
+            });
+            g.count++;
+        }
+        groups.push(g);
+    }
+    if (!requests.length) {
+        // Chỉ có cache: loại các cache chết.
+    } else {
+        var responses = [];
+        try { responses = fetchAll(requests, { timeout: 3500 }) || []; } catch (e) { responses = []; }
+        for (var gi = 0; gi < groups.length; gi++) {
+            var gr = groups[gi];
+            if (gr.start < 0 || !gr.count) continue;
+            var alive = false, defined = false;
+            for (var ri = 0; ri < gr.count; ri++) {
+                var res = responses[gr.start + ri];
+                if (!res) continue;
+                var st = parseInt(res.status || 0, 10) || 0;
+                if (st === 405 || st === 429 || st >= 500) continue; // không kết luận
+                if (st > 0) defined = true;
+                if (st >= 200 && st < 300) {
+                    if (requests[gr.start + ri].method === "HEAD") {
+                        if (isAliveHead(res)) alive = true;
+                    } else if (isAliveM3u8(res)) {
+                        alive = true;
+                    }
+                }
+            }
+            if (alive) {
+                gr.cachedAlive = true;
+                PROBE_CACHE[gr.cacheKey] = { alive: true, exp: now + 20000 };
+            } else if (defined) {
+                gr.cachedAlive = false;
+                PROBE_CACHE[gr.cacheKey] = { alive: false, exp: now + 10000 };
+            }
+        }
+    }
+    var out = [];
+    var grouped = {};
+    for (var g2 = 0; g2 < groups.length; g2++) grouped[groups[g2].m.key || groups[g2].m.title] = groups[g2];
+    for (var mi = 0; mi < matches.length; mi++) {
+        var mm = matches[mi];
+        var g3 = grouped[mm.key || mm.title];
+        if (g3 && g3.cachedAlive === false) continue;
+        out.push(mm);
+    }
+    return out;
+}
+
 function probeCached(key, candidates, referer) {
     var now = Date.now();
     var cached = PROBE_CACHE[key];
@@ -5361,6 +6289,16 @@ function streamJson(url, headers, isBlank) {
         isEmbed: false,
         mimeType: blank ? "video/mp4" : (mimeOf(link) || "application/x-mpegURL"),
         headers: blank ? { "User-Agent": UA } : (headers || { "User-Agent": UA })
+    });
+}
+
+/** Trả stream dạng EMBED (player mở WebView với URL này). */
+function streamJsonEmbed(url, headers) {
+    return JSON.stringify({
+        url: String(url || ""),
+        isEmbed: true,
+        mimeType: "text/html",
+        headers: headers || { "User-Agent": UA }
     });
 }
 
@@ -5614,6 +6552,7 @@ function mediaHeaders(referer) {
     else if (ref.indexOf("embdlol") >= 0 || ref.indexOf(PITSPORT_EMBD_ORIGIN) >= 0) origin = PITSPORT_EMBD_ORIGIN;
     else if (ref.indexOf("pitsport") >= 0 || ref.indexOf(PITSPORT_BASE) >= 0) origin = PITSPORT_BASE;
     else if (ref.indexOf("strmfree") >= 0 || ref.indexOf("streamfree") >= 0 || ref.indexOf("cdn1.strmfree") >= 0) origin = strmfreeHost();
+    else if (ref.indexOf("film4k") >= 0) origin = FILM4K_SPORTS_BASE;
     return {
         "Referer": ref,
         "Origin": origin,
@@ -5661,13 +6600,67 @@ function formatPhalangTime(s) {
 }
 
 function firstTeamLogo(block) {
+    var logos = teamLogos(block);
+    return logos.length ? logos[0] : "";
+}
+
+/** Lấy đủ 2 logo đội (home, away) từ card Gà Vàng. */
+function teamLogos(block) {
     var imgs = String(block || "").match(/<img[^>]*>/g) || [];
+    var out = [];
     for (var i = 0; i < imgs.length; i++) {
         if (!/card-team-logo/.test(imgs[i])) continue;
         var src = matchAttr(imgs[i], /(?:data-src|src)="([^"]+)"/);
-        if (src && src.indexOf("data:image") !== 0) return src;
+        if (!src || src.indexOf("data:image") === 0) {
+            src = matchAttr(imgs[i], /src="([^"]+)"/);
+        }
+        src = normalizeLink(src || "");
+        if (src && out.indexOf(src) < 0) out.push(src);
+    }
+    return out;
+}
+
+function leagueLogo(block) {
+    var imgs = String(block || "").match(/<img[^>]*>/g) || [];
+    for (var i = 0; i < imgs.length; i++) {
+        if (!/alt="League"/i.test(imgs[i])) continue;
+        var src = matchAttr(imgs[i], /(?:data-src|src)="([^"]+)"/);
+        if (!src || src.indexOf("data:image") === 0) src = matchAttr(imgs[i], /src="([^"]+)"/);
+        src = normalizeLink(src || "");
+        if (src) return src;
     }
     return "";
+}
+
+function gavangTeamMeta(block) {
+    var logos = teamLogos(block);
+    var home = matchText(block, /class="[^"]*bals-home-team-name[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+    var away = matchText(block, /class="[^"]*bals-away-team-name[^"]*"[^>]*>([\s\S]*?)<\/div>/i);
+    var hs = matchText(block, /class="[^"]*bals-home-score[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
+    var as = matchText(block, /class="[^"]*bals-away-score[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
+    return {
+        homeName: home || "",
+        awayName: away || "",
+        homeLogo: logos[0] || "",
+        awayLogo: logos[1] || "",
+        homeScore: hs || "",
+        awayScore: as || "",
+        leagueLogo: leagueLogo(block)
+    };
+}
+
+function matchFields(m) {
+    return {
+        home_name: m.homeName || "",
+        away_name: m.awayName || "",
+        home_logo: m.homeLogo || "",
+        away_logo: m.awayLogo || "",
+        home_score: m.homeScore != null ? String(m.homeScore) : "",
+        away_score: m.awayScore != null ? String(m.awayScore) : "",
+        league_name: m.league || "",
+        league_logo: m.leagueLogo || "",
+        match_status: m.matchStatus || m.liveMeta || ""
+    };
 }
 
 function pad2(n) {

@@ -10,7 +10,7 @@ function getManifest() {
   return JSON.stringify({
     id: "shortaura",
     name: "Short Aura [SHORT]",
-    version: "1.0.5",
+    version: "1.0.6",
     author: "VAX",
     description: "Phim ngắn tổng hợp từ Short Aura",
     BASEURL: BASEURL,
@@ -31,6 +31,18 @@ function cleanUrl(url) {
   var value = String(url || "");
   var pipe = value.indexOf("|");
   return pipe >= 0 ? value.substring(0, pipe) : value;
+}
+
+/* CDN shorttv/dramawave chặn hotlink (403) nếu gọi trực tiếp.
+   Dùng reverse-proxy dramadizilerim: https://cdn.dramadizilerim.xyz/https/<host>/<path>
+   Proxy này BẮT BUỘC có Origin/Referer phimora (thiếu → 451). */
+var STREAM_PROXY = "https://cdn.dramadizilerim.xyz/https/";
+function proxyStreamUrl(url) {
+  var u = String(url || "");
+  if (!/^https?:\/\//i.test(u)) return u;
+  if (u.indexOf("cdn.dramadizilerim.xyz/") > -1) return u;
+  if (!/shorttv\.live|mydramawave\.com|storyreel\.life|dramawave\.com/i.test(u)) return u;
+  return STREAM_PROXY + u.replace(/^https?:\/\//i, "");
 }
 
 function pipeHeaders(url) {
@@ -619,6 +631,13 @@ function parseDetailResponse(raw, url) {
   if (/\.m3u8(?:$|\?)/i.test(streamUrl) || chosenType === "hls" || chosenType === "dramawave") {
     mimeType = "application/x-mpegURL";
   }
+  /* Bọc proxy nếu host bị chặn hotlink. */
+  var proxied = false;
+  var proxiedUrl = proxyStreamUrl(streamUrl);
+  if (proxiedUrl && proxiedUrl !== streamUrl) {
+    streamUrl = proxiedUrl;
+    proxied = true;
+  }
 
   var subs = result.subtitles || [];
   if (result.subtitle) subs = [result.subtitle].concat(subs);
@@ -630,16 +649,17 @@ function parseDetailResponse(raw, url) {
     subtitles.push({
       lang: sub.language === "en" ? "English" : "Tiếng Việt",
       language: sub.language || "vi",
-      url: subUrl
+      url: proxyStreamUrl(subUrl)
     });
   }
 
-  phLog("stream=" + (streamUrl ? "ok" : "EMPTY") + " mime=" + mimeType + " subtitles=" + subtitles.length);
+  phLog("stream=" + (streamUrl ? "ok" : "EMPTY") + " mime=" + mimeType +
+    " proxy=" + (proxied ? "yes" : "no") + " subtitles=" + subtitles.length);
   return JSON.stringify({
     url: streamUrl,
     mimeType: mimeType,
     isEmbed: false,
-    headers: {},
+    headers: proxied ? { "Origin": "https://phimora.com", "Referer": "https://phimora.com/" } : {},
     subtitles: subtitles
   });
 }

@@ -30,6 +30,8 @@ function tlvVurl(channelId, serverNo) {
 
 /* runtime cache cho link đã resolve (tránh resolve lại liên tục) */
 var TVLIVE_RESOLVED = {};
+/* Cache kiểm tra MPD (has ContentProtection + default_KID) cho server shaka/DASH. */
+var TVLIVE_MPD_INFO = {};
 
 function tlvLog(m) {
     try { console.log("[TVLive] " + m); } catch (e) {}
@@ -528,7 +530,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "tvlive",
         "name": "VAX TV Live",
-        "version": "1.0.5",
+        "version": "1.0.7",
         "author": "Alokillgtv",
         "baseUrl": "https://freem3u.xyz",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/tvlive.png",
@@ -816,8 +818,10 @@ function tlvRank(s) {
     if (sid === "fpt-dynamic") return 1;
     if (s.dynamicSource || sid === "vmttv-dynamic") return 9;
     if (t === "json" || t === "resolver" || prov === "json" || prov === "freem3u-resolver") return 2;
-    if (t === "dash" || u.indexOf(".mpd") > -1 || u.indexOf("shaka.html") > -1) return 3;
-    if (/vmttv\.dpdns\.org|vtvdigital\.vn|\/vtvgo\/|\/tv360\//.test(u)) return 1;
+    /* DASH/ClearKey (shaka.html hoặc .mpd) ưu tiên trước VMT: nhiều kênh SCTV
+       hiện chỉ còn luồng VTVPrime DASH+ClearKey sống, còn vmttv trả 500. */
+    if (t === "dash" || u.indexOf(".mpd") > -1 || u.indexOf("shaka.html") > -1) return 1;
+    if (/vmttv\.dpdns\.org|vtvdigital\.vn|\/vtvgo\//.test(u)) return 7;
     if (/freem3u\.xyz|toiyeuvietnam|vmtv/.test(u)) return 0;
     return 4;
 }
@@ -1008,18 +1012,23 @@ function tlvStreamJsonFor(channelId, serverTag) {
 
     var servers = tlvServersOf(ch);
     var order = servers.slice();
+    var pickedId = "";
 
     if (serverTag) {
         var want = parseInt(String(serverTag).replace("srv-", ""), 10);
         if (!isNaN(want) && want >= 0 && want < servers.length) {
             var picked = servers[want];
+            pickedId = String(picked.id || "");
             order = [picked].concat(servers.filter(function (s, i) { return i !== want; }));
         }
     }
 
     var now = Date.now();
-    /* 1) Cache kết quả (10 phút, không vượt hạn token). */
+    /* 1) Cache kết quả (10 phút, không vượt hạn token).
+       Khi app chỉ định server (srv-N) thì CHỈ dùng cache của đúng server đó —
+       trước đây trả cache của server khác (vd VMT) khiến chọn DASH vẫn ra link chết. */
     for (var i = 0; i < order.length; i++) {
+        if (pickedId && String(order[i].id || "") !== pickedId) continue;
         var c = TVLIVE_RESOLVED[order[i].id];
         if (c && c.out && c.out.url) {
             var expOk = !c.exp || now < c.exp;
@@ -1030,8 +1039,9 @@ function tlvStreamJsonFor(channelId, serverTag) {
         }
     }
 
-    /* 2) Probe song song → ưu tiên direct-HLS reachable, tránh chờ server chết. */
-    order = tlvOrderByProbe(order);
+    /* 2) Probe song song → ưu tiên direct-HLS reachable, tránh chờ server chết.
+       Không đảo khi app đã chỉ định server (giữ đúng server người dùng chọn trước). */
+    if (!pickedId) order = tlvOrderByProbe(order);
 
     for (var j = 0; j < order.length; j++) {
         var sv = order[j];
@@ -1533,7 +1543,34 @@ function tlvDrmPair(drm) {
     return null;
 }
 
-/* shaka.html bọc sẵn manifest DASH + ClearKey trong query */
+/* Chuẩn hoá KID hex (bỏ gạch/space, lowercase) để so khớp. */
+function tlvHexNorm(v) {
+    return String(v || "").toLowerCase().replace(/[^0-9a-f]/g, "");
+}
+
+/* Tải MPD (nhỏ) 1 lần/kênh để biết: có mã hoá không + default_KID.
+   - hasCP=false  → stream CLEAR, không cần ClearKey.
+   - kid=""      → không đọc được default_KID, giữ key như cũ.
+   Trả null nếu không tải được (giữ hành vi cũ). */
+function tlvMpdInfo(mpdUrl) {
+    if (Object.prototype.hasOwnProperty.call(TVLIVE_MPD_INFO, mpdUrl)) return TVLIVE_MPD_INFO[mpdUrl];
+    var info = null;
+    var body = "";
+    try {
+        body = tlvHttp(mpdUrl, { method: "GET", timeout: 10000 });
+    } catch (e) { body = ""; }
+    if (body && body.indexOf("<MPD") > -1) {
+        var hasCP = body.indexOf("ContentProtection") > -1;
+        var m = body.match(/default_KID="([^"]+)"/i);
+        info = { hasCP: hasCP, kid: m ? m[1] : "" };
+    }
+    TVLIVE_MPD_INFO[mpdUrl] = info;
+    return info;
+}
+
+/* shaka.html bọc sẵn manifest DASH + ClearKey trong query.
+   Có kiểm tra MPD: key lệch default_KID → trả null (bỏ server, fallback);
+   MPD không mã hoá → bỏ DRM; key khớp → ClearKey như cũ. */
 function tlvFromShaka(s, url) {
     var videoUrl = "", kid = "", key = "", keys = "";
     var qi = url.indexOf("?");
@@ -1557,6 +1594,18 @@ function tlvFromShaka(s, url) {
         var at = keys.indexOf(":");
         kid = keys.substring(0, at);
         key = keys.substring(at + 1);
+    }
+
+    /* Kiểm tra key với MPD thật: tránh ưu tiên nhầm server key cũ / Widevine. */
+    var mpdInfo = tlvMpdInfo(videoUrl);
+    if (mpdInfo) {
+        if (!mpdInfo.hasCP) {
+            kid = ""; key = "";   /* stream CLEAR: không cần ClearKey */
+        } else if (kid && key && mpdInfo.kid && tlvHexNorm(kid) !== tlvHexNorm(mpdInfo.kid)) {
+            tlvLog("shaka: key lệch KID (" + tlvHexNorm(kid).slice(0, 8) +
+                " != " + tlvHexNorm(mpdInfo.kid).slice(0, 8) + ") → bỏ server");
+            return null;
+        }
     }
 
     var out = {
