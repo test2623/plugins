@@ -591,20 +591,27 @@ function parseDetailResponse(html, url, datasend) {
   try {
     var $doc = _$(html);
     var images = [];
+    var imageFallbacks = {};
 
     $doc.find(".chapter-image img").each(function () {
-      var src = this.attr("data-src") || this.attr("src") || this.attr("data-original") || "";
-      src = abs(src);
+      var raw = this.attr("data-src") || this.attr("src") || this.attr("data-original") || "";
+      var alt = this.attr("data-original") || this.attr("src") || "";
+      var src = abs(raw);
       if (isBadImage(src)) return;
+      var au = alt ? abs(alt) : "";
+      if (au && au !== src && !isBadImage(au)) imageFallbacks[src] = [au];
       images.push(src);
     });
 
     /* Dự phòng: quét mọi <img> trong khối chapter-content */
     if (!images.length) {
       $doc.find(".chapter-content img").each(function () {
-        var src = this.attr("data-src") || this.attr("src") || "";
-        src = abs(src);
+        var raw = this.attr("data-src") || this.attr("src") || "";
+        var alt = this.attr("data-original") || this.attr("src") || "";
+        var src = abs(raw);
         if (isBadImage(src)) return;
+        var au = alt ? abs(alt) : "";
+        if (au && au !== src && !isBadImage(au)) imageFallbacks[src] = [au];
         images.push(src);
       });
     }
@@ -631,6 +638,7 @@ function parseDetailResponse(html, url, datasend) {
       "url": "",
       "isEmbed": false,
       "images": images,
+      "imageFallbacks": imageFallbacks,
       "headers": {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
         "Referer": BASEURL + "/",

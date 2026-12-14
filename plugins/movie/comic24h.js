@@ -411,22 +411,31 @@ function parseDetailResponse(html, apiUrl, datasend) {
   try {
     var $doc = _$(html);
     var images = [];
+    var imageFallbacks = {};
 
     /* Ưu tiên selector chính */
     $doc.find(".tgt-reader-pages img.tgt-reader-page").each(function() {
-      var src = this.attr("src") || this.attr("data-src") || "";
-      if (!src) return;
-      images.push(_absUrl(src));
+      var raw = this.attr("data-src") || this.attr("src") || "";
+      var alt = this.attr("src") || "";
+      if (!raw) return;
+      var u = _absUrl(raw);
+      var au = alt ? _absUrl(alt) : "";
+      if (au && au !== u) imageFallbacks[u] = [au];
+      images.push(u);
     });
 
     /* Fallback — quét mọi img có dấu hiệu ảnh chương */
     if (!images.length) {
       $doc.find("img").each(function() {
-        var src = this.attr("src") || this.attr("data-src") || "";
-        if (!src) return;
-        if (src.indexOf("qq-img-proxy") !== -1
-            || /\/\d+\.(jpg|jpeg|png|webp|gif)/i.test(src)) {
-          images.push(_absUrl(src));
+        var raw = this.attr("data-src") || this.attr("src") || "";
+        var alt = this.attr("src") || "";
+        if (!raw) return;
+        if (raw.indexOf("qq-img-proxy") !== -1
+            || /\/\d+\.(jpg|jpeg|png|webp|gif)/i.test(raw)) {
+          var u = _absUrl(raw);
+          var au = alt ? _absUrl(alt) : "";
+          if (au && au !== u) imageFallbacks[u] = [au];
+          images.push(u);
         }
       });
     }
@@ -444,6 +453,7 @@ function parseDetailResponse(html, apiUrl, datasend) {
 
     return JSON.stringify({
       images: images,
+      imageFallbacks: imageFallbacks,
       headers: {
         "Referer": BASEURL + "/",
         "Origin": BASEURL

@@ -332,11 +332,17 @@ function parseDetailResponse(html, apiUrl, datasend) {
     var src = pages.length > 0 ? pages : dataSaver;
 
     var images = [];
+    var imageFallbacks = {};
+    var altPages = (pages.length > 0 ? dataSaver : pages);
     for (var i = 0; i < src.length; i++) {
       var p = src[i];
       if (!p) continue;
       var realUrl = _decodeProxyUrl(p);
-      if (realUrl) images.push(realUrl);
+      if (realUrl) {
+        var altUrl = altPages[i] ? _decodeProxyUrl(altPages[i]) : "";
+        if (altUrl && altUrl !== realUrl) imageFallbacks[realUrl] = [altUrl];
+        images.push(realUrl);
+      }
     }
 
     /* ⭐ FIX: chapter rỗng → trả ảnh placeholder thay vì embed */
@@ -352,6 +358,7 @@ function parseDetailResponse(html, apiUrl, datasend) {
 
     return JSON.stringify({
       images: images,
+      imageFallbacks: imageFallbacks,
       headers: {
         "Referer": BASEURL + "/",
         "Origin": BASEURL

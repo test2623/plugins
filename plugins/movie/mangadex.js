@@ -556,20 +556,27 @@ function parseMovieDetail(html, url) {
      console.log("Datasend: \n" + html);
     try {
       var images = [];
+      var imageFallbacks = {};
       let errorLink = "https://vaxplugin.alokillgtv.workers.dev/Plugins/manga/error.png"
       var data = JSON.parse(html);
       const baseUrl = data.baseUrl;
       const chapter = data.chapter;
       const hash = chapter.hash;
+      const useSaver = !!(chapter.dataSaver && chapter.dataSaver.length);
       const files = chapter.dataSaver || chapter.data || [];
+      const altFiles = useSaver ? (chapter.data || []) : (chapter.dataSaver || []);
+      const kind = useSaver ? "data-saver" : "data";
+      const altKind = useSaver ? "data" : "data-saver";
 
       if (files.length === 0) {
         throw new Error("Không có trang ảnh nào");
       }
 
-      // Tạo URL ảnh với proxy
-      images = files.map(file => {
-        const raw = baseUrl + "/data-saver/" + hash + "/" + file;
+      // Tạo URL ảnh + fallback data/data-saver cùng tên file
+      images = files.map((file, idx) => {
+        const raw = baseUrl + "/" + kind + "/" + hash + "/" + file;
+        const altFile = altFiles[idx];
+        if (altFile) imageFallbacks[raw] = [baseUrl + "/" + altKind + "/" + hash + "/" + altFile];
         return raw;
       });
       console.log(`MangaDex: Tìm thấy ${images.length} ảnh.`);
@@ -578,6 +585,7 @@ function parseMovieDetail(html, url) {
         url: url,
         isEmbed: false,
         images: images,
+        imageFallbacks: imageFallbacks,
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
            "Block-Ads": "false",

@@ -413,18 +413,64 @@ function parseMovieDetail(html, url) {
         // Lấy tất cả link chapter (sử dụng selector giống code mới, hoặc #chapter_list li a nếu phù hợp)
         // Ở đây tôi dùng #chapter_list li a để tương thích với server cũ
        
-          var match = $doc.find("#chapter_list a:first").attr("href");
-          var maxChapter = match.replace(/.*chuong-(\d+)/,"$1");
-          for(var $k = 0;$k < maxChapter;$k++){
-            var number = $k + 1;
-            var link = url + "/chuong-" + number;
-            var name = "Chương " + number;
-            list_array.push({
-              url: link,
-              name: name
-             });
+          $doc.find("#chapter_list a").each(function() {
+            var href = this.attr("href") || "";
+            var name = this.text().trim();
+            if (!href || href.indexOf("javascript:") === 0) return;
+            var full = href.indexOf("http") === 0 ? href
+              : (href.indexOf("/") === 0 ? BASEURL + href : BASEURL + "/" + href);
+            if (!name) return;
+            list_array.push({ url: full, name: name });
+          });
+          // Fallback cho trang không render sẵn danh sách href.
+          if (list_array.length === 0) {
+            var match = $doc.find("#chapter_list a:first").attr("href") || "";
+            var maxChapter = match.replace(/.*chuong-(\d+)/, "$1");
+            var count = parseInt(maxChapter, 10) || 0;
+            for (var $k = 0; $k < count; $k++) {
+              var number = $k + 1;
+              list_array.push({
+                url: url.replace(/\.html$/, "") + "/chuong-" + number,
+                name: "Chương " + number
+              });
+            }
           }
-        
+          // Nettruyen chỉ render một phần chapter ở trang chi tiết (lazy load).
+          // Nếu số chapter lớn hơn nhiều so với danh sách đã có, bù các chương số còn thiếu.
+          if (list_array.length > 0) {
+            var maxNum = 0;
+            for (var mi = 0; mi < list_array.length; mi++) {
+              var mh = (list_array[mi].url || "").match(/chuong-(\d+)/i);
+              var mn = (list_array[mi].name || "").match(/(?:chương|chapter|chap|trang)\s*(\d+)/i);
+              var mv = parseInt(mh ? mh[1] : (mn ? mn[1] : "0"), 10) || 0;
+              if (mv > maxNum) maxNum = mv;
+            }
+            if (maxNum > list_array.length + 5 && maxNum <= 50000) {
+              var tpl = null;
+              for (var ti = 0; ti < list_array.length; ti++) {
+                var tu = list_array[ti].url || "";
+                // Chỉ bù khi URL đúng dạng .../chuong-<số>[.html]; tránh URL có id/slug riêng.
+                if (/chuong-\d+(?:\.html)?\/?(?:[?#].*)?$/i.test(tu)) { tpl = tu; break; }
+              }
+              if (tpl) {
+                var haveNum = {};
+                for (var hi = 0; hi < list_array.length; hi++) {
+                  var hm = (list_array[hi].url || "").match(/chuong-(\d+)/i);
+                  var hn = (list_array[hi].name || "").match(/(?:chương|chapter|chap|trang)\s*(\d+)/i);
+                  if (hm) haveNum[parseInt(hm[1], 10)] = true;
+                  else if (hn) haveNum[parseInt(hn[1], 10)] = true;
+                }
+                for (var ni = 1; ni <= maxNum; ni++) {
+                  if (haveNum[ni]) continue;
+                  list_array.push({
+                    url: tpl.replace(/chuong-\d+/i, "chuong-" + ni),
+                    name: "Chương " + ni
+                  });
+                }
+              }
+            }
+          }
+
         // Sắp xếp chapter theo số (dùng parseValue)
         list_array.sort((a, b) => {
             const valA = parseValue(a);
@@ -552,6 +598,7 @@ function parseMovieDetail(html, url) {
         "sv1.otruyencdn.com",
       ];
       var images = [];
+      var imageFallbacks = {};
       var $doc = _$(html);
       $doc.find("img").each(function(index) {
       var $img = this;
@@ -607,6 +654,15 @@ function parseMovieDetail(html, url) {
 
   // 4. Nếu vượt qua tất cả bộ lọc thì lấy
   console.log(index + " - Link hợp lệ: " + cleanSrc);
+  var alts = [];
+  for (var ci = 0; ci < candidates.length; ci++) {
+    var cu = candidates[ci];
+    if (!cu || typeof cu !== "string") continue;
+    cu = cu.trim();
+    if (!/^https?:\/\//i.test(cu) || cu === cleanSrc) continue;
+    if (alts.indexOf(cu) === -1) alts.push(cu);
+  }
+  if (alts.length) imageFallbacks[cleanSrc] = alts;
   images.push(cleanSrc);
 });
 
@@ -615,6 +671,7 @@ function parseMovieDetail(html, url) {
         url: url,
         isEmbed: false,
         images: images,
+        imageFallbacks: imageFallbacks,
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
            "Block-Ads": "false",

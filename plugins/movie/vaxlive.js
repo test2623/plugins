@@ -18,10 +18,10 @@ var CHUOICHIEN_BASE = "https://chuoichientv.me";
 var CHUOICHIEN_PLAYER_BASE = "https://fhd-01.cctvsignal.xyz";
 var COLATV_BASE = "https://colatv55.live";
 var COLATV_LOGO = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/img/colatv.jpg";
-var S8TV_BASE = "https://tlcoin.io";
+var S8TV_BASE = "https://phrasefinder.io";
 var S8TV_LOGO = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/img/s8tv.jpg";
 var SAOKETV_BASE = "https://saoketvs.live";
-var SAOKETV_LIVE_BASE = "https://live.saoketv.bid";
+var SAOKETV_LIVE_BASE = "https://live.tamilians.in";
 var SAOKETV_LOGO = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/img/saoketv.jpg";
 var GIOVANG_BASE = "https://giovang.uno";
 var GIOVANG_API = "https://live-api.keonhacaitp.one";
@@ -29,7 +29,7 @@ var GIOVANG_LOGO = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/img/g
 var KHOGA_BASE = "https://khoga1.live";
 var KHOGA_API = KHOGA_BASE + "/api";
 var KHOGA_LOGO = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/img/khogatv.jpg";
-var SUTBONG_BASE = "https://sutbongtve.cc";
+var SUTBONG_BASE = "https://sutbong.live";
 var SUTBONG_ROOMS_API = "https://biz.vnres.co/api/live/livingRoom";
 var SUTBONG_LOGO = "https://vaxplugins.alokillgtv05.workers.dev/tv/vaxlive/img/sutbongtv.jpg";
 var VUASANCO_BASE = "https://www.livinginterior.in";
@@ -77,7 +77,8 @@ var DEFAULT_TEAM_LOGOS = {
     basketball: TEAM_ICON_BASE + "_default_basketball.png",
     tennis: TEAM_ICON_BASE + "_default_tennis.png",
     volleyball: TEAM_ICON_BASE + "_default_volleyball.png",
-    combat: TEAM_ICON_BASE + "_default_fight.png"
+    combat: TEAM_ICON_BASE + "_default_fight.png",
+    rugby: TEAM_ICON_BASE + "_default_rugby.png"
 };
 var DEFAULT_TEAM_LOGO = DEFAULT_TEAM_LOGOS.football;
 /* Chuẩn hoá chuỗi sport (slug/keyword Việt/Anh) -> khoá icon. */
@@ -88,6 +89,7 @@ function sportIconKey(s) {
     if (/volley|bóng chuyền|bong chuyen|bong_chuyen/.test(s)) return "volleyball";
     if (/tennis|quần vợt|quan vot|quan_vot/.test(s)) return "tennis";
     if (/combat|ufc|mma|boxing|boxe|\bbox\b|võ|vo thuat|vo_thuat|martial|fight|wrestl|muay|kickbox|đấu vật|dau vat/.test(s)) return "combat";
+    if (/rugby|nfl|ncaaf|american.?football|bóng bầu dục|bong bau duc|bong_bau_duc/.test(s)) return "rugby";
     if (/football|soccer|bóng đá|bong da|bong_da/.test(s)) return "football";
     return "";
 }
@@ -165,6 +167,10 @@ if (NEWDOMAIN && typeof httpRequest === "function") {
         }
     } catch (e) {}
 }
+/* Một số domain trong resolver đã chết: ép về domain đang sống (kiểm tra 2026-12). */
+if (/^https?:\/\/(?:sutbongtv\.love|sutbongtve\.cc|sutbongtv\.cc|sutbongtv\.tv)(?:$|[/:])/i.test(SUTBONG_BASE)) SUTBONG_BASE = "https://sutbong.live";
+if (/^https?:\/\/(?:live\.saoketv\.bid|live\.saoketv1\.in)(?:$|[/:])/i.test(SAOKETV_LIVE_BASE)) SAOKETV_LIVE_BASE = "https://live.tamilians.in";
+if (/^https?:\/\/(?:tlcoin\.io)(?:$|[/:])/i.test(S8TV_BASE)) S8TV_BASE = "https://phrasefinder.io";
 var PHALANG_API = "https://api.plapi202624081158.com";
 var PHALANG_REFERER = "https://sv1.phalang.net/";
 var CHUOICHIEN_API = "https://api-v2.chuoichientv.net/v2";
@@ -197,7 +203,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "vaxlive",
         "name": "VAX LIVE",
-        "version": "1.16.10",
+        "version": "1.16.15",
         "author": "alokillgtv",
         "info": "Xem trực tiếp bóng đá, bóng rổ, tennis, bóng chuyền từ Film4K Sports (Live Sport Tổng Hợp), Gà Vàng TV, Phá Làng TV, Chuối Chiên TV, Cola TV, S8TV, SaokeTV, Giovang, Khô Gà TV, Sút Bóng TV, VuaSanCo, Xoilac, Xoilac86, PitSport (LIVE NOW & UPCOMING LIVE); StreamFree; các kênh thể thao quốc tế (Bóng đá, Bóng rổ, F1, MotoGP, UFC/Võ thuật, Đánh Golf, Tennis, Bóng bầu dục, Billiards/Poker...) và xem lại FullRaces, FullMatchSports.\nTự gộp các trận trùng tên thành nhiều server con, phản hồi nhanh không treo máy và tự xoay server khi lỗi.",
         "baseUrl": GAVANG_BASE,
@@ -368,6 +374,7 @@ function getUrlSearch(keyword, filtersJson) {
 
 function getUrlDetail(slug, datasend) {
     var raw = String(slug || "");
+    if (/^https:\/\/film4k\.net\/api\/sports\/live\//i.test(raw)) return raw;
     var id = cleanUrl(raw);
     var ds = datasend || "";
     if (!ds && id && VAXLIVE_DATASEND[id]) ds = VAXLIVE_DATASEND[id];
@@ -604,7 +611,18 @@ function parseDetailResponse(html, apiUrl, datasend) {
     var d = getData(apiUrl, datasend);
     var p = safeJson(d, null);
     if (!p && /^https:\/\/film4k\.net\/api\/sports\/live\//i.test(clean)) {
+        _f4kLog("parse f4k html=" + String(html || "").length);
         p = safeJson(html, null);
+        if (!p && typeof httpRequest === "function") {
+            try {
+                var f4kRes = httpRequest(clean, {
+                    method: "GET",
+                    headers: FILM4K_SPORTS_HEADERS,
+                    timeout: 15000
+                });
+                if (f4kRes && f4kRes.isSuccessful) p = safeJson(f4kRes.body, null);
+            } catch (e) {}
+        }
     }
     var q = parseKV(queryOf(clean));
     var n = serverNumber(p, q);
@@ -612,7 +630,10 @@ function parseDetailResponse(html, apiUrl, datasend) {
     if (!p && isDirectMedia(clean)) {
         return streamJson(clean, { "User-Agent": UA }, false);
     }
-    if (p && p.match && isArray(p.channels)) return playFilm4k(p, n);
+    if (p && p.match && isArray(p.channels)) {
+        _f4kLog("parse f4k channels=" + p.channels.length + " n=" + n);
+        return playFilm4k(p, n);
+    }
     if (p && p.kind === "folder" && isArray(p.items)) {
         var built = safeJson(buildFolderDetail(p, clean), null);
         if (built && built.servers && built.servers[0] && built.servers[0].episodes[0]) {
@@ -644,7 +665,34 @@ function parseDetailResponse(html, apiUrl, datasend) {
     }
 }
 
+function _f4kLog() {
+    try { console.log.apply(console, ["[film4k]"].concat([].slice.call(arguments))); } catch (e) {}
+}
+
 function getStreamLink(episodeId, datasend) {
+    var f4kId = String(episodeId || "");
+    if (/^https:\/\/film4k\.net\/api\/sports\/live\//i.test(f4kId)) {
+        // Tự fetch JSON tại đây, tránh trường hợp native không fetch body.
+        _f4kLog("getStreamLink start " + f4kId.slice(0, 120));
+        try {
+            var fr = httpRequest(f4kId, {
+                method: "GET",
+                headers: FILM4K_SPORTS_HEADERS,
+                timeout: 15000
+            });
+            _f4kLog("getStreamLink api status=" + (fr && fr.status) + " len=" + (fr && fr.body ? String(fr.body).length : 0));
+            if (fr && fr.isSuccessful) {
+                var out = parseDetailResponse(String(fr.body || ""), f4kId, datasend);
+                var pj = safeJson(out, null);
+                if (pj && pj.url) {
+                    _f4kLog("stream link ok " + String(pj.url).slice(0, 100));
+                    return out;
+                }
+                _f4kLog("stream link blank out=" + String(out).slice(0, 120));
+            }
+        } catch (e) { _f4kLog("getStreamLink err " + e.message); }
+        return "";
+    }
     try {
         return parseDetailResponse("", episodeId, datasend);
     } catch (e) {
@@ -6046,12 +6094,24 @@ function filterAliveMatches(matches, source) {
             continue;
         }
         var referer = m.page_url || m.url || "";
-        var headers = mediaHeaders(referer);
+        var defHeaders = mediaHeaders(referer);
+        // Ưu tiên header riêng của từng stream (nhiều CDN chặn nếu sai Referer/Origin).
+        var shMap = {};
+        if (isArray(m.streams)) {
+            for (var si = 0; si < m.streams.length; si++) {
+                var stx = m.streams[si];
+                if (stx && typeof stx === "object" && stx.url && stx.headers) {
+                    var su = normalizeLink(String(stx.url));
+                    if (su) shMap[su] = stx.headers;
+                }
+            }
+        }
         var g = { m: m, cacheKey: cacheKey, cachedAlive: null, start: requests.length, count: 0 };
         for (var u = 0; u < urls.length; u++) {
             var isFlv = /\.flv(\?|$)/i.test(urls[u]);
+            var srcHeaders = shMap[urls[u]] || defHeaders;
             var h = {};
-            for (var hk in headers) if (Object.prototype.hasOwnProperty.call(headers, hk)) h[hk] = headers[hk];
+            for (var hk in srcHeaders) if (Object.prototype.hasOwnProperty.call(srcHeaders, hk)) h[hk] = srcHeaders[hk];
             if (!isFlv) h["Range"] = "bytes=0-4095";
             requests.push({
                 url: urls[u],
@@ -6076,7 +6136,9 @@ function filterAliveMatches(matches, source) {
                 var res = responses[gr.start + ri];
                 if (!res) continue;
                 var st = parseInt(res.status || 0, 10) || 0;
-                if (st === 405 || st === 429 || st >= 500) continue; // không kết luận
+                // 400/401/403/404: CDN chặn hotlink, sai Referer hoặc chưa tới giờ phát
+                // -> KHÔNG kết luận là chết (tránh ẩn oan cả danh sách).
+                if (st === 400 || st === 401 || st === 403 || st === 404 || st === 405 || st === 406 || st === 429 || st >= 500) continue;
                 if (st > 0) defined = true;
                 if (st >= 200 && st < 300) {
                     if (requests[gr.start + ri].method === "HEAD") {

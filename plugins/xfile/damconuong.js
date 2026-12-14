@@ -547,6 +547,7 @@ function parseMovieDetail(html, url) {
     
     try {
       var images = [];
+      var imageFallbacks = {};
       var $doc = _$(html);
       $doc.find("#chapter-content img").each(function(index) {
         var $img = this;
@@ -581,6 +582,14 @@ function parseMovieDetail(html, url) {
         console.log(clog);
       
         if (finalSrc) {
+          var alts = [];
+          var altList = [src, datasrc, original];
+          for (var ai = 0; ai < altList.length; ai++) {
+            var au = altList[ai];
+            if (!isValidUrl(au) || au === finalSrc) continue;
+            if (alts.indexOf(au) === -1) alts.push(au);
+          }
+          if (alts.length) imageFallbacks[finalSrc] = alts;
           images.push(finalSrc);
         }
       });
@@ -589,6 +598,7 @@ function parseMovieDetail(html, url) {
         url: url,
         isEmbed: false,
         images: images,
+        imageFallbacks: imageFallbacks,
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
            "Block-Ads": "false",

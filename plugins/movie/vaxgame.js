@@ -157,12 +157,8 @@ function parseMovieDetail(html, apiUrl) {
 function getJS(apiUrl){
   var url = String(apiUrl || "");
   var js = "";
-  if(url.indexOf("https://www.crazygames.com") > -1){
-    js += crazyGameJS();
-  }
-  if(url.indexOf("games.crazygames.com") > -1){
-    js += crazyLoaderPatchJS();
-  }
+  // Không phủ overlay/doSwap lên portal CrazyGames (portal tự render + tự nhúng iframe game).
+  // Chỉ thêm nút xoay màn hình.
   js += gameRotateJS();
   return js;
 }
@@ -197,39 +193,12 @@ function crazyFetch(u) {
 
 // crazygames nhúng game trong iframe KHÁC origin → phím ảo/chuột native không dispatch vào được.
 // Lấy URL game THẬT để mở top-level → input chạy.
+// CrazyGames: giữ TRANG CHÍNH THỨC (portal) để SDK/gameframe bật.
+// Bóc ra file raw (game-files/games.crazygames.com) từng làm SDK báo
+// "SDK disabled on this host" → game kẹt màn loading. Touch injection native
+// (dispatchTouchEvent) vẫn chạm được vào iframe game (khác origin) nên phím ảo chạy.
 function resolveDirectGameUrl(url) {
-  var u = String(url || "");
-  try {
-    if (u.indexOf("crazygames.com") < 0) return u;
-    if (u.indexOf("game-files.crazygames.com") > -1) return u;
-    var body = crazyFetch(u);
-    // 1) Game tĩnh trên game-files.
-    var m = body.match(CRAZY_GAMEFILES_RE);
-    if (m && m[0]) { log("direct(gamefiles): " + m[0].slice(0, 100)); return m[0]; }
-    // 2) Game ngoài có fref=crazygames.com (vd evowars.io) — thường là game thật.
-    m = body.match(CRAZY_FREF_RE);
-    if (m && m[0]) { log("direct(fref): " + m[0].slice(0, 100)); return m[0]; }
-    // 3) Loader games.crazygames.com → fetch loader, bóc URL game thật.
-    m = body.match(CRAZY_LOADER_RE);
-    if (m && m[0]) {
-      var loader = m[0];
-      var lb = crazyFetch(loader);
-      // 3a) Unity WebGL: gameframe (builds.crazygames.com) chặn top-level nếu
-      //     disableEmbedding. Giữ loader + patch Crazygames.load(forceEmbeddedExternally=false)
-      //     để game chạy top-level (phím ảo dispatch trực tiếp, không qua iframe).
-      var ub = lb.match(CRAZY_UNITY_BASE_RE);
-      if (ub && ub[1]) {
-        log("direct(unity-loader+patch): " + loader.slice(0, 110));
-        return loader;
-      }
-      // 3b) Game ngoài nhúng bằng iframe (loaderOptions.url) → mở thẳng game ngoài.
-      var um = lb.match(CRAZY_LOADER_URL_RE);
-      if (um && um[1]) { log("direct(loader): " + um[1].slice(0, 100)); return um[1]; }
-      log("direct(loader-fallback): " + loader.slice(0, 100));
-      return loader;
-    }
-  } catch (e) { try { log("resolveDirectGame err: " + e); } catch (_) {} }
-  return u;
+  return String(url || "");
 }
 
 // Patch cho loader Unity của crazygames: gameframe từ chối chạy top-level khi

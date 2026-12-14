@@ -166,41 +166,34 @@ function getLISTmenu() {
 
 function getUrlList(slug, filtersJson) {
   try {
-    if (slug && slug.indexOf("http") > -1) {
-      return slug;
-    }
+    if (slug && slug.indexOf("http") === 0) return slug;
     var page = 1;
-    var path = slug || "";
+    var path = slug || "/loc?sort=updated";
     if (filtersJson) {
-      var fixedJson2 = filtersJson
-        .replace(/([{,])\s*([a-zA-Z0-9_]+)\s*:/g, '$1"$2":').replace(/:,/g, ':');
       try {
-        var filters = JSON.parse(fixedJson2);
-        page = parseInt(filters.page) || 1;
+        var filters = JSON.parse(filtersJson);
+        page = parseInt(filters.page, 10) || 1;
         if (filters.category) {
           if (Array.isArray(filters.category) && filters.category.length > 0) {
-            path = filters.category[0].slug;
-          } else if (typeof filters.category === 'string') {
+            path = filters.category[0].slug || path;
+          } else if (typeof filters.category === "string") {
             path = filters.category;
           }
         }
-      } catch (e) { log("getUrlList():\n" + e) }
+      } catch (e) {}
     }
-    var resultUrl = BASELINK;
-    if (path) {
-      resultUrl += (path.indexOf("/") === 0 ? "" : "/") + path;
-    }
+    var resultUrl = path.indexOf("http") === 0
+      ? path
+      : BASELINK + (path.indexOf("/") === 0 ? "" : "/") + path;
     if (/[?&]page=\d+/.test(resultUrl)) {
       resultUrl = resultUrl.replace(/([?&]page=)\d+/, "$1" + page);
     } else if (page > 1) {
-      var prefix = resultUrl.indexOf("?") > -1 ? "&" : "?";
-      resultUrl += prefix + "page=" + page;
+      resultUrl += (resultUrl.indexOf("?") > -1 ? "&" : "?") + "page=" + page;
     }
-    var finalUrl = resultUrl.replace(/([^:]\/)\/+/g, "$1");
-    return finalUrl;
+    return resultUrl;
   } catch (e) {
     log("getUrlList[err]:\n " + e);
-    return BASEURL;
+    return BASELINK;
   }
 }
 
@@ -281,14 +274,16 @@ function parseListResponse(html, url) {
 
     var $doc = _$(html);
     var items = [];
-    $doc.find(".lx-card").each(function() {
+    $doc.find(".lc-card, .lx-card").each(function() {
       var id = getFlink(this.attr("href"));
-      var title = decodeHTMLtext(this.find(".lx-card-title").text());
-      var img = this.find("img");
+      var title = decodeHTMLtext(
+        this.find(".lc-one, .lx-card-title").text() || this.find("b").text()
+      );
+      var img = this.find(".lc-cv img, img").first();
       var poster = img.attr("src") || img.attr("data-src") || img.attr("data-nimg") || "";
       poster = getFlink(poster);
-      var rate = this.find(".lx-rate").text().trim();
-      var chap = this.find(".lx-ch").text().trim();
+      var rate = this.find(".lc-rate, .lx-rate").text().trim();
+      var chap = this.find(".ft span, .lx-ch").text().replace(/^Ch\.\s*/i, "").trim();
       var quality = rate ? ("⭐ " + rate) : "";
       var episode_current = chap ? ("📖 " + chap) : "";
       if (title.length > 1 && poster.length > 5) {
@@ -307,7 +302,9 @@ function parseListResponse(html, url) {
 
     var currentPage = 1;
     var totalPages = 1;
-    var countText = $doc.find(".lx-count").text();
+    var pm = (url || "").match(/[?&]page=(\d+)/);
+    if (pm) currentPage = parseInt(pm[1], 10) || 1;
+    var countText = $doc.find(".lc-count, .lx-count").text();
     var cm = countText.replace(/<!--[\s\S]*?-->/g, "").match(/trang\s*(\d+)\s*\/\s*(\d+)/);
     if (!cm) {
       cm = (html || "").replace(/<!--[\s\S]*?-->/g, "").match(/trang\s*(\d+)\s*\/\s*(\d+)/);
@@ -599,6 +596,7 @@ function parseDetailResponse(html, url, list_encode) {
       url: url,
       isEmbed: false,
       images: images,
+      imageFallbacks: {},
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         "Block-Ads": "false",

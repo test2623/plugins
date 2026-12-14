@@ -1,5 +1,5 @@
 {
-  "snapshotDate": "2026-12-13",
+  "snapshotDate": "2026-12-14",
   "variant": "private",
   "pluginCount": 186,
   "files": [
@@ -59,8 +59,8 @@
     },
     {
       "file": "plugins/movie/baotangtruyen.js",
-      "sha256": "74d3fb15ef99afe9ca9615dfae6b0a005722b53b4a8db0789f3fc536f10d4416",
-      "bytes": 24572,
+      "sha256": "fd93fc428c4b80277e67ae73bbe3166a7cead0fe3872409913434bac6d979684",
+      "bytes": 24977,
       "publicCopyChanged": false
     },
     {
@@ -107,14 +107,14 @@
     },
     {
       "file": "plugins/movie/comic24h.js",
-      "sha256": "32d92c01ebe89a7c200769c7fdd7f962efc2f7c83da72cd8c60be240cf0af4be",
-      "bytes": 17766,
+      "sha256": "d5dee9f4396c9affccaef9383e397804d4c49b0238739e5c2f139c4887ddfed7",
+      "bytes": 18145,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/comicz.js",
-      "sha256": "146fa847ba725e6e5f813c94a8e60f59fd6d5c218ad04f6b24050e9efe9ac871",
-      "bytes": 26140,
+      "sha256": "c3fafa7f4c33640c6e2db9f88ef1ccd6160e3622c5580253ffe3ed9fddbe7e6d",
+      "bytes": 26201,
       "publicCopyChanged": false
     },
     {
@@ -149,8 +149,8 @@
     },
     {
       "file": "plugins/movie/fastscans.js",
-      "sha256": "b5f279f1f9d69f444e506b49abad4305d7e94b42a05cb42478a4ffa227756fdb",
-      "bytes": 29035,
+      "sha256": "85a74a0d21d18f53a0136f79747a32bce6946ceaeadcac0405a1a705284071f6",
+      "bytes": 29440,
       "publicCopyChanged": false
     },
     {
@@ -173,8 +173,8 @@
     },
     {
       "file": "plugins/movie/film5.js",
-      "sha256": "f331e8e805814d88bcdc5557b12e756b3c84dddff4eceb5e92a30bd95d590639",
-      "bytes": 57882,
+      "sha256": "0ebdaf8bb6e4e58cd6bc56463785022f1211e41393aa5af57c6f33c1bb8ba889",
+      "bytes": 51858,
       "publicCopyChanged": false
     },
     {
@@ -191,8 +191,8 @@
     },
     {
       "file": "plugins/movie/foxtruyen.js",
-      "sha256": "8962f20d8001e6200c976bf598759b9724b994a8dd785d0df87373f931c46d03",
-      "bytes": 25377,
+      "sha256": "0bd563c8c122be745a1daf83152b3e3a5283ee87ddd894a4c93b9cb36472d6a5",
+      "bytes": 25782,
       "publicCopyChanged": false
     },
     {
@@ -209,8 +209,8 @@
     },
     {
       "file": "plugins/movie/hangtruyen.js",
-      "sha256": "ee96ce6753a20a8b52e34ca54fcc8a5cc0e8041d9eea3ae342da0cddf5d69d1c",
-      "bytes": 21865,
+      "sha256": "f78b91dded487dea6b515dbd2614ebabd6c4651a62c35ff4e4494ca513ff925c",
+      "bytes": 21891,
       "publicCopyChanged": false
     },
     {
@@ -245,8 +245,8 @@
     },
     {
       "file": "plugins/movie/hoathinh3.js",
-      "sha256": "3e7b7041a5e93d6459e2ee28cc533c36cf075441eb99a5bce8134cedac46ecca",
-      "bytes": 52634,
+      "sha256": "f73849eeb092b8d2e464f4653f5bf648273fe71455c0fbd2ecca3b9fb7c0e6cc",
+      "bytes": 51577,
       "publicCopyChanged": false
     },
     {
@@ -269,8 +269,8 @@
     },
     {
       "file": "plugins/movie/mangadex.js",
-      "sha256": "f0a2788276bb49e70bf96ec10ad0301aeeedc64bdac5a8594d670d45fbfb70ed",
-      "bytes": 26242,
+      "sha256": "bc3f37565a50fd14265f0a5036a3632ef18ccd12a256b29086d5a3950283e21f",
+      "bytes": 26758,
       "publicCopyChanged": false
     },
     {
@@ -293,8 +293,8 @@
     },
     {
       "file": "plugins/movie/nettruyen.js",
-      "sha256": "a64730ff47fa5c54df7480c53425ffa97d00e21b1910fe5d9a6193047f9fa017",
-      "bytes": 26504,
+      "sha256": "6060c7bc737e7292ebe34febf0b60de21aa673dd6e42bad81e5ed1a364ecde94",
+      "bytes": 29384,
       "publicCopyChanged": false
     },
     {
@@ -413,14 +413,14 @@
     },
     {
       "file": "plugins/movie/tcomic.js",
-      "sha256": "1d881d420c26edb2a0ec510c52701d5e71461ab7274b869fb6bd935fcdf72a91",
-      "bytes": 20504,
+      "sha256": "593cf2fdda2100a861edd96695f0aeebbe85cc98db06c941fd9c32fe211dc1d9",
+      "bytes": 20530,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/thegioitruyen.js",
-      "sha256": "d6054276d21f0068342f8f58196a1fb20c4b98090d41185f0661574c837bf5f1",
-      "bytes": 19518,
+      "sha256": "9bdfcf022ee2b0b743e039b529e9ad9d6ddd7e4cf1a4a04d1114c4d4f0bfa6f6",
+      "bytes": 19891,
       "publicCopyChanged": false
     },
     {
@@ -443,20 +443,20 @@
     },
     {
       "file": "plugins/movie/truyenggvn.js",
-      "sha256": "93c58afd9af2f37c1914c12d7fa399a195202da36a8c0f6c089153caffad0714",
-      "bytes": 27228,
+      "sha256": "b98fb7737ecba695c38161b236aad64dcce9c66b1c0eeca945da5efdc626e6a1",
+      "bytes": 27633,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/truyenqq.js",
-      "sha256": "103bf5736db6fecd49ee88799f9ea18821b3c5efd602912f2264a55b1161f2e8",
-      "bytes": 30949,
+      "sha256": "42fbf2a7ae10e142dcedb3618057db4fa31ad3f25fe1c13e65b7946d45d7c80c",
+      "bytes": 31354,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/truyenqqvn.js",
-      "sha256": "360c93b13f488b032c7fc637672d74ca30d45234ed9ae43f8bc578b1a3306388",
-      "bytes": 30992,
+      "sha256": "1bc3defd7803dd9d3e2c2503759cac13dc65c89fe5b1988d179af86c3b590027",
+      "bytes": 31397,
       "publicCopyChanged": false
     },
     {
@@ -533,14 +533,14 @@
     },
     {
       "file": "plugins/movie/vaxgame.js",
-      "sha256": "d6dfbbe9edf0ba78355cf9fd5d0ee2635afff99fbf31a3dd7bc9c74fa870e6a8",
-      "bytes": 27734,
+      "sha256": "319b30ed4d66eadd25f8299dd4369bda811d3662126a088a18417125a978af0f",
+      "bytes": 26466,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/vaxlive.js",
-      "sha256": "789a48c383bba00c7f390ee2ab535e246e5c53f3abf0616d7e0e61b2f424d22c",
-      "bytes": 268121,
+      "sha256": "6f5bb23d5e9a9cdceacf8877b8aa7da01a0d974c2da3411061b5da607277f0f4",
+      "bytes": 271428,
       "publicCopyChanged": false
     },
     {
@@ -551,8 +551,8 @@
     },
     {
       "file": "plugins/movie/vcomycs.js",
-      "sha256": "d13338de7bb7713d998e480700dda011fb59c97ca87f199d1abd6945cb647e6d",
-      "bytes": 25592,
+      "sha256": "d013272aabba7adf7ad467576b9929bac1093c7e7276936ae9f421cc24f48f8e",
+      "bytes": 26037,
       "publicCopyChanged": false
     },
     {
@@ -599,8 +599,8 @@
     },
     {
       "file": "plugins/movie/zettruyen.js",
-      "sha256": "9fcf37d7e625efe8a3efbed29eb7c699e855026e305deb850991ae60cf2cb100",
-      "bytes": 27869,
+      "sha256": "9c09438b012ead053f16a7c9fcdb575d9cac76314467e3e587d0801fabdf64c9",
+      "bytes": 28274,
       "publicCopyChanged": false
     },
     {
@@ -689,8 +689,8 @@
     },
     {
       "file": "plugins/xfile/damconuong.js",
-      "sha256": "e4c6e8fa02661969099a0a200c5272e5fa753a8793bb2a0c4ad51ad361cee800",
-      "bytes": 35635,
+      "sha256": "11dbcfd3a749fd91817106261339aa23a9a996c36071d1ff92fadbd55ae42266",
+      "bytes": 36061,
       "publicCopyChanged": false
     },
     {
@@ -707,8 +707,8 @@
     },
     {
       "file": "plugins/xfile/fapmanga.js",
-      "sha256": "2e5f4f73cbfef2db6e73e816403d539a892db278e8d92c0a3fdec846602ab596",
-      "bytes": 26524,
+      "sha256": "36a0bd1f5a9bd3651ba5999d2017a93ae065731f81c272b4f2d5fc6657ac7d69",
+      "bytes": 26929,
       "publicCopyChanged": false
     },
     {
@@ -743,8 +743,8 @@
     },
     {
       "file": "plugins/xfile/hentaivnx.js",
-      "sha256": "3c2ddc7d90951bac3a4a75790b9bd10cf4fa13cb1975803a9350c4646f4e00be",
-      "bytes": 26798,
+      "sha256": "1fce29b63a9e0408447af0ef0ca03276cf6e1ccd2059323a0b52e19a7ff5ac05",
+      "bytes": 27203,
       "publicCopyChanged": false
     },
     {
@@ -851,8 +851,8 @@
     },
     {
       "file": "plugins/xfile/mehentai.js",
-      "sha256": "ba62111f5c0f5c409be61cbd830a72154f3aa1666ec00b29f03d731514987876",
-      "bytes": 23628,
+      "sha256": "8eca1bdef9c82adc2b12d7cd34a57ab7f0a9c3d1646a22f1e9e21adc6a4a6062",
+      "bytes": 24033,
       "publicCopyChanged": false
     },
     {
@@ -929,14 +929,14 @@
     },
     {
       "file": "plugins/xfile/sayhentai.js",
-      "sha256": "8d9fcdb5eb44f081b151ba2a13e22f147bfb0dc70d1cc1ea290d430c028d4902",
-      "bytes": 36559,
+      "sha256": "3515a63e0d4a8edbd44665d94cea8b2f2770b771e7542aefe6b40e49913d6cb0",
+      "bytes": 36964,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/saymanhwa.js",
-      "sha256": "58f0020d8836673b8fb1bf25b92fa6b2348347e9d8ca1053cc7b7d3c089e60ce",
-      "bytes": 25835,
+      "sha256": "6e6888d78ee706ba93148feb808b107e32fb51d8488b58911a9e718cec8bbde0",
+      "bytes": 26240,
       "publicCopyChanged": false
     },
     {
@@ -1037,8 +1037,8 @@
     },
     {
       "file": "plugins/xfile/truyenkomi.js",
-      "sha256": "57ddf67ee7a571c5d77c91054adc9a4e3442b8bdda73edde0545123c6c86175a",
-      "bytes": 13916,
+      "sha256": "aaf40ccc2e8b91ae35fc9f5dc387889050025a23e95bc4b9af486f94328c1a06",
+      "bytes": 14208,
       "publicCopyChanged": false
     },
     {
@@ -1049,8 +1049,8 @@
     },
     {
       "file": "plugins/xfile/truyenvn.js",
-      "sha256": "673d909209b7390c212acb15a027a3035c81f59cd7c65cc0837f154e84200486",
-      "bytes": 26449,
+      "sha256": "76179b2d28873a87bb6eccfc2390272b6822f47c19d1c6c01407641afad9ad86",
+      "bytes": 26854,
       "publicCopyChanged": false
     },
     {

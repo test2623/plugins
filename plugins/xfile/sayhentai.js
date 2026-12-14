@@ -552,6 +552,7 @@ function parseMovieDetail(html, url) {
         "sv1.otruyencdn.com",
       ];
       var images = [];
+      var imageFallbacks = {};
       var $doc = _$(html);
       $doc.find(".contentimg img").each(function(index) {
   var $img = this;
@@ -607,6 +608,15 @@ function parseMovieDetail(html, url) {
 
   // 4. Nếu vượt qua tất cả bộ lọc thì lấy
   console.log(index + " - Link hợp lệ: " + cleanSrc);
+  var alts = [];
+  for (var ci = 0; ci < candidates.length; ci++) {
+    var cu = candidates[ci];
+    if (!cu || typeof cu !== "string") continue;
+    cu = cu.trim();
+    if (!/^https?:\/\//i.test(cu) || cu === cleanSrc) continue;
+    if (alts.indexOf(cu) === -1) alts.push(cu);
+  }
+  if (alts.length) imageFallbacks[cleanSrc] = alts;
   images.push(cleanSrc);
 });
 
@@ -615,6 +625,7 @@ function parseMovieDetail(html, url) {
         url: url,
         isEmbed: false,
         images: images,
+        imageFallbacks: imageFallbacks,
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
            "Block-Ads": "false",

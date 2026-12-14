@@ -508,6 +508,7 @@ function parseDetailResponse(html, apiUrl, datasend) {
     }
     return JSON.stringify({
       images: images,
+      imageFallbacks: {},
       headers: {
         "Referer": IMG_REF,
         "Origin": IMG_REF.replace(/\/$/, "")
