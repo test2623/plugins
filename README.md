@@ -6,7 +6,7 @@ Danh mục plugin JavaScript. Bản ban đầu ngày **09/12/2026**
 
 | Phạm vi | Tệp |
 |---|---|
-| Toàn bộ 194 plugin | [plugins.json](plugins.json) |
+| Toàn bộ plugin hiện có | [plugins.json](plugins.json) |
 | Nhóm movie | [plugins.movie.json](plugins.movie.json) |
 | Nhóm xfile | [plugins.xfile.json](plugins.xfile.json) |
 
@@ -42,9 +42,22 @@ Tên file, định danh và phiên bản trong mã được giữ để nhận d
 
 ## Các bản cần cấu hình
 
-**18 plugin** đã được loại bỏ giá trị cookie, token hoặc chuỗi ký/xác thực nhúng sẵn trước khi công khai. Các mục này có `requiresConfiguration: true` và thông báo trong trường `info`.
+Các bản được lọc chuỗi xác thực có `requiresConfiguration: true` và thông báo trong trường `info`. Số lượng hiện tại xem trong [REDACTIONS.json](REDACTIONS.json); không cố định theo bản khởi tạo kho.
 
 Xem [REDACTIONS.json](REDACTIONS.json) để biết danh sách cụ thể. Tệp này không chứa giá trị xác thực gốc. Một số chức năng có thể cần người dùng tự cấu hình thông tin được cấp phép.
+
+## Cập nhật danh mục ổn định
+
+Tool Windows từ bản 1.3 và GitHub Actions dùng cùng mã `scripts/catalog-engine.cjs` để tạo danh mục. Metadata lấy tĩnh từ `getManifest` của JS, không thực thi plugin. Thông tin từ kho nguồn chỉ dùng bổ sung khi thêm plugin mới mà metadata trong JS chưa đọc tĩnh được.
+
+- So SHA256 từng JS với `INVENTORY.json`; giữ nguyên mục danh mục của JS không đổi.
+- Khi một JS đổi, cập nhật đúng mục đó. Nếu chỉ sửa code mà metadata không đổi, các danh mục plugin giữ nguyên.
+- Thêm/xóa JS cập nhật danh mục của nhóm liên quan; nhóm còn lại giữ nguyên byte.
+- Không thêm thời gian quét hiện tại vào các tệp quản lý. Chạy lại khi dữ liệu không đổi không tạo commit mới.
+- Tool dùng danh mục tại HEAD GitHub làm bản đối chiếu trước khi xuất bản, để giữ các mục không liên quan.
+- Actions vẫn chạy khi JS thay đổi nhưng chỉ commit khi còn khác biệt thực tế; tool đã tạo đúng danh mục thì Actions không ghi tiếp.
+
+Kiểm thử bằng `npm test`; tạo danh mục bằng `npm run catalog`.
 
 ## Phạm vi sử dụng
 

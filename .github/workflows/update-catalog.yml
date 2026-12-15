@@ -5,6 +5,8 @@ on:
     paths:
       - 'plugins/**/*.js'
       - 'scripts/update-catalog.cjs'
+      - 'scripts/catalog-engine.cjs'
+      - 'scripts/catalog-engine.test.cjs'
       - 'package*.json'
       - '.github/workflows/update-catalog.yml'
   workflow_dispatch:
@@ -26,6 +28,8 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Verify catalog stability
+        run: npm test
       - name: Generate and publish catalogs
         shell: bash
         run: |
@@ -37,7 +41,11 @@ jobs:
             git reset --hard origin/main
             npm run catalog
             git add plugins.json plugins.movie.json plugins.xfile.json INVENTORY.json SHA256SUMS.txt REDACTIONS.json
-            if git diff --cached --quiet; then exit 0; fi
+            if git diff --cached --quiet; then
+              echo 'Catalogs already match plugin contents; no commit needed.'
+              exit 0
+            fi
+            git diff --cached --stat
             git commit -m 'Update plugin catalogs [skip ci]'
             if git push origin HEAD:main; then exit 0; fi
           done
