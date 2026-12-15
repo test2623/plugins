@@ -1,5 +1,5 @@
 {
-  "snapshotDate": "2026-12-14",
+  "snapshotDate": "2026-12-15",
   "variant": "private",
   "pluginCount": 186,
   "files": [
@@ -359,8 +359,8 @@
     },
     {
       "file": "plugins/movie/rophim.js",
-      "sha256": "d285ebdccebf9f799b3b0c0b43684595965c9859b95336aab9869ae4590df148",
-      "bytes": 74984,
+      "sha256": "6c298b2097fb083bab703fb7c9b2a36d74f6012a9b17d6eefb1056b299ee1b61",
+      "bytes": 76730,
       "publicCopyChanged": false
     },
     {
