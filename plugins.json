@@ -1163,7 +1163,7 @@
     {
       "id": "vaxlive",
       "name": "VAX LIVE",
-      "version": "1.16.15",
+      "version": "1.16.19",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/vaxlive.png",
       "isVip": true,
       "source": "movie",

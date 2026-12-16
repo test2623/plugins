@@ -23,7 +23,7 @@ var CATEGORIES = [
 ];
 
 function log(msg) {
-  try { console.log("[notext] " + msg); } catch (e) {}
+  try { console.log("[SUPJAV] " + msg); } catch (e) {}
 }
 
 function makeHeaders(referer) {
@@ -732,6 +732,8 @@ function parseDetailResponse(html, apiUrl, datasend) {
     try { embedUrl = parseDetailHtml(html || "").embed || ""; } catch (e3) { embedUrl = ""; }
   }
   if (/^https?:\/\//i.test(embedUrl)) {
+    // Playrandom bị Cloudflare Turnstile → sniffer ẩn không qua được.
+    // Mở thẳng WebView để trang tự giải challenge / dùng player của họ.
     return JSON.stringify({
       url: embedUrl,
       isEmbed: true,
@@ -740,7 +742,7 @@ function parseDetailResponse(html, apiUrl, datasend) {
         "Referer": SITE + "/",
         "Origin": SITE,
         "User-Agent": UA,
-        "Sniffer": "true"
+        "WebView": true
       },
       subtitles: []
     });

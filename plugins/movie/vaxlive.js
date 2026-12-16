@@ -203,7 +203,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "vaxlive",
         "name": "VAX LIVE",
-        "version": "1.16.15",
+        "version": "1.16.19",
         "author": "alokillgtv",
         "info": "Xem trực tiếp bóng đá, bóng rổ, tennis, bóng chuyền từ Film4K Sports (Live Sport Tổng Hợp), Gà Vàng TV, Phá Làng TV, Chuối Chiên TV, Cola TV, S8TV, SaokeTV, Giovang, Khô Gà TV, Sút Bóng TV, VuaSanCo, Xoilac, Xoilac86, PitSport (LIVE NOW & UPCOMING LIVE); StreamFree; các kênh thể thao quốc tế (Bóng đá, Bóng rổ, F1, MotoGP, UFC/Võ thuật, Đánh Golf, Tennis, Bóng bầu dục, Billiards/Poker...) và xem lại FullRaces, FullMatchSports.\nTự gộp các trận trùng tên thành nhiều server con, phản hồi nhanh không treo máy và tự xoay server khi lỗi.",
         "baseUrl": GAVANG_BASE,
@@ -215,6 +215,7 @@ function getManifest() {
         "type": "VIDEO",
         "subtitleCat": false,
         "playerType": "exoplayer",
+        "emptyText": "Hiện tại chưa có trận đấu nào, vui lòng quay lại sau.",
         "debug": true
     });
 }
@@ -3746,6 +3747,51 @@ function strmfreeCollectItems(rootJson) {
     return out;
 }
 
+/* Hỏi nhanh trạng thái LIVE thật của các stream (batch). null = không probe được. */
+function strmfreeStatusBatch(keys) {
+    if (!keys || !keys.length || typeof httpRequest !== "function") return null;
+    var host = strmfreeHost();
+    var reqs = [];
+    for (var i = 0; i < keys.length; i++) {
+        if (!keys[i]) continue;
+        reqs.push({
+            url: host + "/api/stream-status/" + encodeURIComponent(keys[i]),
+            method: "GET",
+            headers: strmfreeHeaders(host + "/"),
+            timeout: 6000
+        });
+    }
+    if (!reqs.length) return null;
+    var resps = [];
+    if (typeof fetchAll === "function") {
+        try { resps = fetchAll(reqs, { timeout: 7000 }) || []; } catch (e) { resps = []; }
+    }
+    if (!resps.length) {
+        for (var r = 0; r < reqs.length; r++) {
+            try { resps.push(httpRequest(reqs[r].url, reqs[r])); } catch (e) { resps.push(null); }
+        }
+    }
+    var map = {};
+    for (var k = 0; k < reqs.length; k++) {
+        var res = resps[k];
+        if (!res) continue;
+        var st = parseInt(res.status || res.statusCode || 0, 10) || 0;
+        if (!st) continue;
+        var key = decodeURIComponent(reqs[k].url.split("/api/stream-status/")[1] || "");
+        if (key) map[key] = (st >= 200 && st < 300);
+    }
+    return map;
+}
+
+/* LIVE thật: qua giờ + server xác nhận live (nếu probe được). */
+function strmfreeReallyLive(it, statusMap) {
+    if (!it || !strmfreeLive(it.timestamp)) return false;
+    if (statusMap && Object.prototype.hasOwnProperty.call(statusMap, it.stream_key)) {
+        return !!statusMap[it.stream_key];
+    }
+    return true;
+}
+
 function parseStrmfreeList(html, mode, page, folderTitle) {
     var root = safeJson(html, null);
     if (!root || !root.streams) {
@@ -3754,11 +3800,19 @@ function parseStrmfreeList(html, mode, page, folderTitle) {
     var all = strmfreeCollectItems(root);
     var wantLive = (mode === "live");
     var wantSport = mode === "football" ? "soccer" : "";
+    /* Probe trạng thái các ứng viên "đã qua giờ" để loại kênh offline (24/7 không phát). */
+    var probeKeys = [];
+    for (var pk = 0; pk < all.length; pk++) {
+        if (strmfreeLive(all[pk].timestamp)) probeKeys.push(all[pk].stream_key);
+    }
+    var statusMap = strmfreeStatusBatch(probeKeys);
     var rows = [];
     for (var i = 0; i < all.length; i++) {
         var it = all[i];
         if (wantSport && String(it.category || "").toLowerCase() !== wantSport) continue;
-        var live = strmfreeLive(it.timestamp);
+        var live = strmfreeReallyLive(it, statusMap);
+        // Kênh từng "đã qua giờ" nhưng server báo không live → ẩn (tránh hiện LIVE rồi bấm trắng).
+        if (!live && strmfreeLive(it.timestamp)) continue;
         if (wantLive && !live) continue;
         rows.push(it);
     }
@@ -4299,17 +4353,41 @@ function motomundoResolveStreams() {
 
 function isMediaSegment(body) {
     body = String(body || "");
-    if (body.length < 8) return false;
-    /* MPEG-TS: tìm 3 sync byte 0x47 cách nhau 188 byte. */
-    var maxScan = Math.min(body.length - 376, 512);
+    if (body.length < 16) return false;
+    /* fMP4: box type (kể cả khi bị bọc trong "vỏ" PNG polyglot). */
+    var head = body.slice(0, 8192);
+    if (head.indexOf("ftyp") >= 0 || head.indexOf("styp") >= 0 || head.indexOf("moof") >= 0 || head.indexOf("mdat") >= 0) return true;
+    /* MPEG-TS: tìm 3 sync byte 0x47 cách nhau 188 byte ở BẤT KỲ đâu
+       (segment tiktokcdn là PNG-polyglot: ảnh PNG ở đầu, TS thật nằm phía sau).
+       App có PngPolyglotDataSource bóc vỏ PNG -> TS trước khi đưa ExoPlayer. */
+    var maxScan = Math.min(body.length - 376, 300000);
     for (var i = 0; i < maxScan; i++) {
         if (body.charCodeAt(i) === 0x47 && body.charCodeAt(i + 188) === 0x47 && body.charCodeAt(i + 376) === 0x47) return true;
     }
-    /* fMP4: box type ở đầu segment. */
-    var head = body.slice(0, 64);
-    if (head.indexOf("ftyp") >= 0 || head.indexOf("styp") >= 0 || head.indexOf("moof") >= 0 || head.indexOf("mdat") >= 0) return true;
-    /* Còn lại (PNG/JPEG/GIF/WebP/HTML...) coi như không phải media thật. */
     return false;
+}
+
+/* Ghép URL con của playlist (tuyệt đối / bắt đầu "/" / tương đối). */
+function hlsAbsUrl(base, line) {
+    line = String(line || "").trim();
+    if (!line) return "";
+    if (/^https?:\/\//i.test(line)) return line;
+    if (line.charAt(0) === "/") {
+        var m = String(base || "").match(/^(https?:\/\/[^\/]+)/i);
+        return (m ? m[1] : "") + line;
+    }
+    return String(base || "").replace(/[^\/]+(?:\?.*)?$/, "") + line;
+}
+
+function hlsFirstLine(text, wantM3u8) {
+    var lines = String(text || "").split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+        var line = String(lines[i] || "").trim();
+        if (!line || line.charAt(0) === "#") continue;
+        var isM3 = /\.m3u8(?:[?#]|$)/i.test(line);
+        if (wantM3u8 ? isM3 : !isM3) return line;
+    }
+    return "";
 }
 
 function probePlayableHls(candidates, referer) {
@@ -4320,21 +4398,26 @@ function probePlayableHls(candidates, referer) {
         var u = String(candidates[i] || "");
         if (!u) continue;
         try {
-            var mr = httpRequest(u, { method: "GET", headers: headers, timeout: 5000 });
+            var mr = httpRequest(u, { method: "GET", headers: headers, timeout: 6000 });
             if (!isHttpSuccess(mr) || !isM3u8Body(String(mr.body || ""))) continue;
-            var lines = String(mr.body || "").split(/\r?\n/), seg = "";
-            for (var j = 0; j < lines.length; j++) {
-                var line = String(lines[j] || "").trim();
-                if (!line || line.charAt(0) === "#" || /\.m3u8(?:[?#]|$)/i.test(line)) continue;
-                seg = /^https?:\/\//i.test(line) ? line : u.replace(/[^/]+(?:\?.*)?$/, "") + line;
-                break;
+            var text = String(mr.body || ""), base = u;
+            // Master playlist -> đi theo child variant 1 cấp để lấy media playlist.
+            if (/#EXT-X-STREAM-INF/i.test(text)) {
+                var childLine = hlsFirstLine(text, true);
+                var childUrl = childLine ? hlsAbsUrl(base, childLine) : "";
+                if (childUrl) {
+                    var cr = httpRequest(childUrl, { method: "GET", headers: headers, timeout: 6000 });
+                    if (isHttpSuccess(cr) && isM3u8Body(String(cr.body || ""))) {
+                        text = String(cr.body || "");
+                        base = childUrl;
+                    }
+                }
             }
-            if (!seg) continue;
-            /* Tonzoidio hay trỏ segment sang tiktokcdn = ảnh PNG (không phải media). */
-            if (/tiktokcdn\.com/i.test(seg)) continue;
-            var sr = httpRequest(seg, { method: "GET", headers: headers, timeout: 5000 });
-            if (!isHttpSuccess(sr)) continue;
-            if (!isMediaSegment(String(sr.body || ""))) continue;
+            var segLine = hlsFirstLine(text, false);
+            if (!segLine) { out.push({ url: u, headers: headers }); continue; }
+            var segUrl = hlsAbsUrl(base, segLine);
+            var sr = httpRequest(segUrl, { method: "GET", headers: headers, timeout: 8000 });
+            if (!isHttpSuccess(sr) || !isMediaSegment(String(sr.body || ""))) continue;
             out.push({ url: u, headers: headers });
         } catch (e) {}
     }
@@ -4399,14 +4482,19 @@ function playPitsport(p, n) {
         if (!p.isUpcoming) reportAlive("pitsport", p.sport || "multi", pageUrl, p.title || "", p.thumb || "", [{ url: pick.url, headers: pick.headers }], referer);
         return streamJson(pick.url, pick.headers, false);
     }
-    /* Fallback: mở trang embed của PitSport trong WebView (player wasm của họ). */
-    if (embedFallback) {
-        var eh = mediaHeaders(referer);
-        eh["Custom-Js"] = PITSPORT_CLEAN_JS;
-        /* No-Sniff: đừng để app chạy WebViewSniffer bắt m3u8 ảnh-PNG rồi đưa ExoPlayer;
-           mở thẳng trang embed trong EmbedPlayerView (wasm tự phát + JS dọn quảng cáo). */
-        eh["No-Sniff"] = "1";
-        return streamJsonEmbed(embedFallback, eh);
+    /* Fallback: HLS của PitSport là ảnh (tiles) nên ExoPlayer không phát được.
+       Mở ĐÚNG trang play của họ (pitsport.st/programs/<id>/play) trong WebView —
+       giống hệt lúc xem trên web, player wasm của họ tự dựng. */
+    var playPage = progId ? (PITSPORT_BASE + "/programs/" + encodeURIComponent(progId) + "/play") : "";
+    if (playPage || embedFallback) {
+        var eh = {
+            "Referer": PITSPORT_BASE + "/",
+            "Origin": PITSPORT_BASE,
+            "User-Agent": UA,
+            "No-Sniff": "1",
+            "Custom-Js": PITSPORT_CLEAN_JS
+        };
+        return streamJsonEmbed(playPage || embedFallback, eh);
     }
     return streamJson(BLANK_VIDEO, null, true);
 }

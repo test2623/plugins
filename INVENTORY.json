@@ -539,8 +539,8 @@
     },
     {
       "file": "plugins/movie/vaxlive.js",
-      "sha256": "6f5bb23d5e9a9cdceacf8877b8aa7da01a0d974c2da3411061b5da607277f0f4",
-      "bytes": 271428,
+      "sha256": "6bc2bec3f0394481ba5d7979dbba5a7aa2f8f22e4b38ec7354c7f4f74e619f54",
+      "bytes": 275126,
       "publicCopyChanged": false
     },
     {
@@ -1007,8 +1007,8 @@
     },
     {
       "file": "plugins/xfile/supjav.js",
-      "sha256": "13b9588930462958c2e64708b336536b42a686f6502d0273a8eb99943a9637bf",
-      "bytes": 25079,
+      "sha256": "88c95f7a99f56d4a0cf6dbe70f01268b8cbddc3046c557d0ea06c9a92c030717",
+      "bytes": 25248,
       "publicCopyChanged": false
     },
     {
