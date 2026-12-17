@@ -167,8 +167,8 @@
     },
     {
       "file": "plugins/movie/film4k.js",
-      "sha256": "b7514997311dac8b3eb920867df8ec80191c8191e113001bd947cd6c1b0f160a",
-      "bytes": 17475,
+      "sha256": "8dcff4cecd0a41a3581259dd9a794e8d8dd96c2b38ca57532b85ec0873a39fab",
+      "bytes": 20977,
       "publicCopyChanged": false
     },
     {
@@ -347,8 +347,8 @@
     },
     {
       "file": "plugins/movie/phimngan.js",
-      "sha256": "f4aad3769647e40050116d4eee12cad2b7dc00961bafafe5b3d8ab86d3c784a2",
-      "bytes": 24205,
+      "sha256": "3a4286bc31765ad125d430c16777c03a36bb14a73637dfa690830a11c44cf773",
+      "bytes": 26218,
       "publicCopyChanged": false
     },
     {
@@ -821,8 +821,8 @@
     },
     {
       "file": "plugins/xfile/krx18.js",
-      "sha256": "660aee95b4b13dbd02da07b4f0e179d9dcfc7fc9390e928194cfe719d99c4378",
-      "bytes": 54651,
+      "sha256": "8c86968a8dc047e1f72b6c771308395bd701496d25604a6f1a8241ffcc5d64ad",
+      "bytes": 54907,
       "publicCopyChanged": false
     },
     {

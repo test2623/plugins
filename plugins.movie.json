@@ -363,7 +363,7 @@
     {
       "id": "film4k",
       "name": "Film4K",
-      "version": "3.0",
+      "version": "3.3",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/film4k.png",
       "isVip": true,
       "source": "movie",
@@ -753,7 +753,7 @@
     {
       "id": "phimngan",
       "name": "Phim Ngắn [SHORT]",
-      "version": "2.9",
+      "version": "3.0",
       "iconUrl": "https://vaxplugin.alokillgtv02.workers.dev/img/icon2/phimngan.png",
       "isVip": false,
       "source": "movie",

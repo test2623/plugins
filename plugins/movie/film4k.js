@@ -29,14 +29,77 @@ var HEADERS = {
     "Referer": SITE + "/",
     "Origin": SITE
 };
+var AUTH_HEADERS = {};
+
+function f4kAuthHeaders() {
+    var h = {};
+    for (var k in HEADERS) if (Object.prototype.hasOwnProperty.call(HEADERS, k)) h[k] = HEADERS[k];
+    for (var a in AUTH_HEADERS) if (Object.prototype.hasOwnProperty.call(AUTH_HEADERS, a)) h[a] = AUTH_HEADERS[a];
+    return h;
+}
+
+function f4kApplyTicketResponse(r) {
+    if (!r) return;
+    try {
+        var j = JSON.parse(String(r.body || "{}"));
+        if (j && j.token) AUTH_HEADERS["X-F4K-PT"] = String(j.token);
+    } catch (e) {}
+    try {
+        var cs = r.setCookies || [];
+        for (var i = 0; i < cs.length; i++) {
+            var ck = String(cs[i] || "");
+            var mm = ck.match(/(?:^|;\s*)f4k_pt=([^;]+)/);
+            if (mm) AUTH_HEADERS["X-F4K-PT"] = mm[1];
+        }
+    } catch (e2) {}
+}
+
+function f4kLoadAuth() {
+    AUTH_HEADERS = {};
+    try {
+        var c = typeof getCookie === "function" ? String(getCookie(BASEURL) || "") : "";
+        if (c) AUTH_HEADERS["Cookie"] = c;
+        var m = c.match(/(?:^|;\s*)f4k_pt=([^;]+)/);
+        if (m) AUTH_HEADERS["X-F4K-PT"] = m[1];
+    } catch (e) { _f4kWarn("auth err", e.message); }
+    if (!AUTH_HEADERS["X-F4K-PT"] && typeof httpRequest === "function") {
+        try {
+            var h = f4kAuthHeaders();
+            h["Accept"] = "application/json";
+            h["Content-Type"] = "application/json";
+            var r = httpRequest(SITE + "/api/play-ticket", {
+                method: "POST", headers: h, body: "{}"
+            });
+            f4kApplyTicketResponse(r);
+        } catch (e3) { _f4kWarn("ticket err", e3.message); }
+    }
+    return AUTH_HEADERS;
+}
+
+function f4kWatchUrl(url) {
+    var m = String(url || "").match(/\/watch\/([^\/?#]+)/i);
+    if (m) return SITE + "/watch/" + m[1];
+    return SITE + "/";
+}
+
+function f4kWebFallback(url) {
+    var u = f4kWatchUrl(url);
+    return JSON.stringify({
+        url: u,
+        isEmbed: true,
+        mimeType: "text/html",
+        headers: { "User-Agent": UA, "Referer": SITE + "/", "Origin": SITE, "WebView": true },
+        subtitles: []
+    });
+}
 
 function getManifest() {
     return JSON.stringify({
         "id": "film4k",
         "name": "Film4K",
-        "version": "3.0",
+        "version": "3.3",
         "author": "alokillgtv",
-        "info": "Film4K — catalog JSON API (phim 4K/HD).",
+        "info": "Film4K — media qua film4k.pl để PngPolyglot giải mã, hỗ trợ play-ticket.",
         BASEURL: SITE,
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/film4k.png",
         "isEnabled": true,
@@ -59,10 +122,15 @@ function fix(u) {
     return SITE + "/" + s;
 }
 
+var MEDIA_SITE = "https://film4k.pl";
+function mediaFix(u) {
+    return fix(u).replace(/^https?:\/\/film4k\.net/i, MEDIA_SITE);
+}
+
 function getJSON(url) {
     try {
         if (typeof httpRequest !== "function") return null;
-        var r = httpRequest(url, { method: "GET", headers: HEADERS });
+        var r = httpRequest(url, { method: "GET", headers: f4kAuthHeaders() });
         if (!r || !r.body) { _f4kWarn("no body", url); return null; }
         var txt = String(r.body).replace(/^\uFEFF/, "").trim();
         if (txt.charAt(0) !== "{" && txt.charAt(0) !== "[") { _f4kWarn("not json", url, txt.slice(0, 80)); return null; }
@@ -73,7 +141,7 @@ function getJSON(url) {
 function fetchText(url) {
     try {
         if (typeof httpRequest !== "function") return "";
-        var r = httpRequest(url, { method: "GET", headers: HEADERS });
+        var r = httpRequest(url, { method: "GET", headers: f4kAuthHeaders() });
         return r && r.body ? String(r.body) : "";
     } catch (e) { _f4kWarn("fetchText err", e.message, url); return ""; }
 }
@@ -87,11 +155,11 @@ function audioBroken(master) {
         if (line.indexOf("#EXT-X-MEDIA:TYPE=AUDIO") !== 0) continue;
         var m = line.match(/URI="([^"]+)"/);
         if (!m) return true;
-        var ap = fetchText(fix(m[1]));
+        var ap = fetchText(mediaFix(m[1]));
         if (!ap) return true;
         var mm = ap.match(/#EXT-X-MAP:URI="([^"]+)"/);
         if (!mm) return true;
-        var map = fetchText(fix(mm[1]));
+        var map = fetchText(mediaFix(mm[1]));
         if (!map || map.length < 200) return true;
     }
     return false;
@@ -111,10 +179,10 @@ function rewriteMaster(master) {
         }
         if (/^#EXT-X-MEDIA/i.test(line)) {
             line = line.replace(/URI="([^"]+)"/i, function (_, u) {
-                return 'URI="' + fix(u) + '"';
+                return 'URI="' + mediaFix(u) + '"';
             });
         } else if (line.charAt(0) !== "#") {
-            line = fix(line);
+            line = mediaFix(line);
         }
         out.push(line);
     }
@@ -372,16 +440,25 @@ function parseMovieDetail(raw, url) {
 // ---------- Stream ----------
 function parseDetailResponse(raw, url, datasend) {
     try {
+        f4kLoadAuth();
         var target = String(url || "").split("|")[0];
-        // Nếu là URL hls trực tiếp thì trả luôn
+        // Nếu là URL hls trực tiếp (episode của Film4K là HLS) → tải + rewrite
         if (/\.m3u8([?#]|$)/i.test(target)) {
-            return JSON.stringify({
-                url: target,
-                mimeType: "application/x-mpegURL",
-                isEmbed: false,
-                headers: { "User-Agent": UA, "Referer": SITE + "/", "Origin": SITE },
-                subtitles: []
-            });
+            var directText = fetchText(target);
+            var directRewritten = rewriteMaster(directText);
+            _f4kLog("stream direct hls=" + target.slice(0, 120) + " m3u8=" + directRewritten.length + " ticket=" + !!AUTH_HEADERS["X-F4K-PT"]);
+            if (directRewritten) {
+                return JSON.stringify({
+                    url: target,
+                    mimeType: "application/x-mpegURL",
+                    isEmbed: false,
+                    headers: f4kAuthHeaders(),
+                    m3u8Content: directRewritten,
+                    subtitles: []
+                });
+            }
+            _f4kWarn("stream direct invalid -> WebView");
+            return f4kWebFallback(target);
         }
         // Nếu là /api/watch/<slug> -> lấy hlsUrl
         var j = null;
@@ -399,13 +476,28 @@ function parseDetailResponse(raw, url, datasend) {
             }
             if (hls) {
                 var full = fix(hls);
-                var rewritten = rewriteMaster(fetchText(full));
-                _f4kLog("stream hls=" + full.slice(0, 120) + " m3u8=" + rewritten.length);
+                var text = fetchText(full);
+                var rewritten = rewriteMaster(text);
+                _f4kLog("stream hls=" + full.slice(0, 120) + " m3u8=" + rewritten.length + " ticket=" + !!AUTH_HEADERS["X-F4K-PT"]);
+                if (!rewritten) {
+                    var retryJ = getJSON(API + "/watch/" + String(url || "").replace(/^.*\/watch\//, "").replace(/[?#].*$/, ""));
+                    var retryHls = retryJ && retryJ.movie ? retryJ.movie.hlsUrl : "";
+                    if (retryHls) {
+                        full = fix(retryHls);
+                        text = fetchText(full);
+                        rewritten = rewriteMaster(text);
+                        _f4kLog("stream retry hls=" + full.slice(0, 120) + " m3u8=" + rewritten.length);
+                    }
+                }
+                if (!rewritten) {
+                    _f4kWarn("stream master invalid -> WebView");
+                    return f4kWebFallback(url);
+                }
                 return JSON.stringify({
                     url: full,
                     mimeType: "application/x-mpegURL",
                     isEmbed: false,
-                    headers: { "User-Agent": UA, "Referer": SITE + "/", "Origin": SITE },
+                    headers: f4kAuthHeaders(),
                     m3u8Content: rewritten,
                     subtitles: []
                 });
@@ -415,7 +507,7 @@ function parseDetailResponse(raw, url, datasend) {
     } catch (e) {
         _f4kWarn("parseDetailResponse err", e.message);
     }
-    return JSON.stringify({ url: "", isEmbed: false, headers: {}, subtitles: [] });
+    return f4kWebFallback(url);
 }
 
 // ---------- Categories (tĩnh) ----------

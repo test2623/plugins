@@ -5,7 +5,7 @@ function getManifest() {
         "id": "krx18",
         "name": "Phim 18+ Hàn [XXX]",
         "description": "", 
-        "version": "2.4",
+        "version": "2.5",
         "BASEURL": "https://krx18.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/krx18.png",
         "isEnabled": true,
@@ -284,7 +284,6 @@ function parseMovieDetail(html,$url, datasend) {
               uniqueUrl.push($url);
           }
           var servers = [];
-          var episodes = [];
           for (var i = 0; i < listUrl.length; i++) {
               if (listUrl[i] !== $url && uniqueUrl.indexOf(listUrl[i]) === -1) {
                   uniqueUrl.push(listUrl[i]);
@@ -326,17 +325,20 @@ function parseMovieDetail(html,$url, datasend) {
                 datasend: "server-" + pageOpts[$s].nume
               });
             }
-            episodes.push({
-              id: serverIds[0].url,
-              slug: "full",
-              name: "Xem phim",
-              ids: serverIds
-            });
+            // Mỗi server của site là 1 mục riêng để UI hiện đủ tab server.
+            // Trong mỗi server vẫn giữ toàn bộ ids để tự fallback nếu server đó lỗi.
+            for (var sv = 0; sv < serverIds.length; sv++) {
+              servers.push({
+                name: serverIds[sv].name,
+                episodes: [{
+                  id: serverIds[sv].url,
+                  slug: "full",
+                  name: "Xem phim",
+                  ids: serverIds
+                }]
+              });
+            }
           }
-          servers.push({
-            name: "Server",
-            episodes: episodes
-          })
           var extra = "";
 
           

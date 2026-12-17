@@ -5,8 +5,8 @@ function getManifest() {
     return JSON.stringify({
         "id": "phimngan",
         "name": "Phim Ngắn [SHORT]",
-        "version": "2.9",
-        "info": "Update 2.8: Sửa triệt để trích xuất link xem và tránh fallback url rỗng",
+        "version": "3.0",
+        "info": "Update 3.0: Sửa title dính 1 phần, chọn đúng video hiện tại và playback_mode.",
         "author": "Alokillgtv",
         "headers": {
           "Referer": BASEURL,
@@ -35,6 +35,46 @@ function fetchHtml(url){
         },
   });
   return res.body
+}
+
+function cleanTitle(t) {
+  t = String(t || "").trim();
+  t = t.replace(/\s*\|\s*PhimNgan\.Net.*$/i, "");
+  t = t.replace(/\s*[-–—]\s*Trọn Bộ\s*\d+\s*Phần\s*$/i, "");
+  t = t.replace(/\s*[-–—]\s*Phần\s*\d+\s*$/i, "");
+  t = t.replace(/^\s*Xem\s+/i, "");
+  t = t.replace(/^\s*(?:Trọn Bộ\s*)?\d+\s*phần\s+/i, "");
+  t = t.replace(/^\s*Phần\s*\d+\s*[-–—:.]?\s*/i, "");
+  t = t.replace(/\s+#[^\s#]+(?:\s+#[^\s#]+)*\s*$/, "");
+  return t.trim();
+}
+
+function currentVideoId(html, url) {
+  var m = String(url || "").match(/\/watch\/([^\/?#]+)/i);
+  var slug = "";
+  if (m) {
+    try { slug = decodeURIComponent(m[1]); } catch (e) { slug = m[1]; }
+  }
+  if (!slug) return "";
+  if (html.indexOf('data-video-id="' + slug + '"') !== -1) return slug;
+  var re = /data-video-id="([^"]+)"/g;
+  var id;
+  while ((id = re.exec(html)) !== null) {
+    var v = id[1] || "";
+    if (v === "kx-" + slug || v.slice(-(slug.length + 1)) === "-" + slug) return v;
+  }
+  var esc = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  var flat = String(html || "").replace(/\\"/g, '"');
+  var si = flat.indexOf('"slug":"' + slug + '"');
+  if (si >= 0) {
+    var pre = flat.substring(Math.max(0, si - 2500), si);
+    var idm = pre.match(/"id"\s*:\s*"([^"]+)"/g);
+    if (idm && idm.length) {
+      var last = idm[idm.length - 1].match(/"id"\s*:\s*"([^"]+)"/);
+      if (last) return last[1];
+    }
+  }
+  return "";
 }
 
 
@@ -111,7 +151,7 @@ function getUrlSearch(keyword, filtersJson) {
             } catch (e) {log("getUrlList():\n" + e)}
         }
         var encodedKeyword = encodeURIComponent(keyword || "");
-        var resultUrl = "https://phimngan.net" + paramSearch + encodedKeyword;
+        var resultUrl = "https://phimngan.net/" + paramSearch + encodedKeyword;
         if (page > 1) {
             resultUrl += paramPage + page;
         }
@@ -134,15 +174,18 @@ function parseListResponse(html, $url) {
         var $doc = _$(html);
         var items = [];
         
-        // Trang list hiện dùng /phim/<slug>; đây là trang chi tiết, không phải /watch/
-        $doc.find(".grid a[href^='/phim/']").each(function() {
+        // Trang list mới dùng /watch/<slug>; giữ cả /phim/<slug> cho trang cũ.
+        $doc.find(".grid a").each(function() {
             var href = this.attr("href") || '';
-            // Lấy title từ thẻ cha hoặc từ text
-            var title = this.text().trim() || this.attr("title") || "";
+            if (href.indexOf("/phim/") === -1 && href.indexOf("/watch/") === -1) return;
+            var img = this.find("img");
+            // Nhiều card mới chỉ có <img alt="...">, không có text bên trong <a>.
+            var title = img.length > 0 ? (img.attr("alt") || "").trim() : "";
+            if (!title) title = this.attr("title") || this.text().trim();
+            title = cleanTitle(title);
             // Tìm poster gần nhất
             console.log(href);
             var poster = "";
-            var img = this.find("img");
             if (img.length > 0) {
                 poster = img.attr("src") || img.attr("data-src") || "";
             }
@@ -217,7 +260,7 @@ function parseMovieDetail(html, url) {
         id = id.replace(/\/+$/, '');
         
         // Lấy title
-        var title = $doc.find("h1").text().trim() || $doc.find("title").text().trim();
+        var title = cleanTitle($doc.find("h1").text().trim() || $doc.find("title").text().trim());
         // Lấy poster
         var posterUrl = "";
         var metaImage = $doc.find('meta[property="og:image"]').attr("content");
@@ -375,7 +418,13 @@ function parseDetailResponse(html, url) {
     try {
         var $doc = _$(html);
         var type = getparam(url, "type") || "thuyet_minh";
-        var idvd = $doc.find("div[data-video-id]:first").attr("data-video-id");
+        var idvd = currentVideoId(html, url);
+        if (!idvd) {
+            var _slugM = String(url || "").match(/\/watch\/([^\/?#]+)/i);
+            if (_slugM) {
+                try { idvd = decodeURIComponent(_slugM[1]); } catch (e2) { idvd = _slugM[1]; }
+            }
+        }
         var referer = BASEURL + "/";
         var origin = BASEURL;
         var mimetype = "video/mp4";
@@ -422,16 +471,16 @@ function parseDetailResponse(html, url) {
             // Trước đây luôn dùng video/playlist nên các tập "kx-" bị 502 (không xem được).
             var mode = "";
             try {
-                var from = 0;
-                for (var guard = 0; guard < 6; guard++) {
-                    var at = html.indexOf(idvd, from);
-                    if (at < 0) break;
-                    var seg = html.substring(at, at + 2500);
-                    var pm = seg.match(/playback_mode\D{1,6}([a-z_]+)/);
-                    if (pm && pm[1] && pm[1] !== "undefined") { mode = pm[1]; break; }
-                    from = at + idvd.length;
+                var _flat = String(html || "").replace(/\\"/g, '"');
+                var _idEsc = String(idvd || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+                var _idRe = new RegExp('"id"\\s*:\\s*"' + _idEsc + '"', "gi");
+                var _idM;
+                while ((_idM = _idRe.exec(_flat)) !== null) {
+                    var _obj = _flat.substring(_idM.index, _idM.index + 4000);
+                    var _pm = _obj.match(/"playback_mode"\s*:\s*"([a-z_]+)"/i);
+                    if (_pm && _pm[1] && _pm[1] !== "undefined") { mode = _pm[1]; break; }
                 }
-            } catch (eMode) {}
+            } catch (eMode) { console.log("mode err " + eMode); }
 
             if (mode.indexOf("discord") > -1 || idvd.indexOf("kx-") === 0) {
                 stream = "https://api.phimngan.net/api/v1/discord/playlist?id=" + encodeURIComponent(idvd);
