@@ -5,7 +5,7 @@ function getManifest() {
         "id": "krx18",
         "name": "Phim 18+ Hàn [XXX]",
         "description": "", 
-        "version": "2.5",
+        "version": "2.9",
         "BASEURL": "https://krx18.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/krx18.png",
         "isEnabled": true,
@@ -334,7 +334,7 @@ function parseMovieDetail(html,$url, datasend) {
                   id: serverIds[sv].url,
                   slug: "full",
                   name: "Xem phim",
-                  ids: serverIds
+                  ids: [serverIds[sv]]
                 }]
               });
             }
@@ -504,9 +504,27 @@ function parseDetailResponse(html, url) {
         }
         
         if (link.indexOf("playkrx18") > -1) {
+            console.log("stream krx18 " + link);
+            var directKrx = resolveKrx18Play(link);
+            if (directKrx && directKrx.url) {
+              console.log("stream krx18 direct " + directKrx.url + " playlist=" + directKrx.content.length);
+              return JSON.stringify({
+                "url": directKrx.url,
+                "mimeType": "application/x-mpegURL",
+                "isEmbed": false,
+                "m3u8Content": directKrx.content,
+                "headers": {
+                    "Referer": "https://m3u8-play-9str.playkrx18.site/",
+                    "Origin": "https://m3u8-play-9str.playkrx18.site",
+                    "User-Agent": "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                },
+                subtitles: listsub,
+                datasend: JSON.stringify(listsub)
+              });
+            }
             stream = link;
             customjs = runjS();
-            console.log("stream krx18 " + stream);
+            console.log("stream krx18 fallback webview " + stream);
               return JSON.stringify({
                 "url": stream,
                 "headers": {
@@ -520,6 +538,7 @@ function parseDetailResponse(html, url) {
                     "Block-Css": "*"
                 },
                 "isEmbed": true,
+                "playerType": "embed",
                 "mimeType": "text/html",
                 subtitles: listsub
             });
@@ -586,6 +605,34 @@ function parseDetailResponse(html, url) {
 
 function runHydraxWebViewJs() {
     return "(function(){if(window.__KRX_HYDRAX_HOOK__)return;window.__KRX_HYDRAX_HOOK__=1;function c(){try{var v=document.querySelector('video');if(v){v.controls=true;v.autoplay=true;v.play().catch(function(){});}}catch(e){}}setTimeout(c,500);setInterval(c,1500);})();";
+}
+
+function resolveKrx18Play(playUrl) {
+  try {
+    var w = "https://krx18-resolver.alokillgtv05.workers.dev/?url=" + encodeURIComponent(playUrl);
+    var r = httpRequest(w, { method: "GET", headers: {
+      "User-Agent": "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36"
+    }});
+    if (r && r.body) {
+      var j = JSON.parse(r.body);
+      if (j && j.ok && j.url) {
+        var u = String(j.url);
+        var content = String(j.content || "");
+        if (!content) {
+          try {
+            var pr = httpRequest(u, { method: "GET", headers: {
+              "Referer": "https://m3u8-play-9str.playkrx18.site/",
+              "Origin": "https://m3u8-play-9str.playkrx18.site",
+              "User-Agent": "Mozilla/5.0 (Linux; Android 10; SM-G975F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+            }});
+            if (pr && pr.body && String(pr.body).indexOf("#EXTM3U") === 0) content = String(pr.body);
+          } catch (ep) { console.log("krx18 m3u8: " + ep); }
+        }
+        return { url: u, content: content };
+      }
+    }
+  } catch (e) { console.log("krx18 resolver: " + e); }
+  return null;
 }
 
 function parseEmbedResponse(html, sourceUrl) {

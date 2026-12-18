@@ -1,15 +1,14 @@
 var iddomain = "truyenqq"
-BASEURL = "https://vkey.vn/" + iddomain;
+BASEURL = "https://truyenqqko.com";
 if (typeof httpRequest === "function") {
   var res = httpRequest("https://vaxplugin.alokillgtv.workers.dev/jsonStore/domain.json?debug=9780752&time=2323", {method: "POST"});
   if (res && res.isSuccessful) {
-    var resobj = JSON.parse(res.body);
-    BASEURL = resobj[iddomain].new;   
-  } else {
-    BASEURL = "https://vkey.vn/" + iddomain;
+    try {
+      var resobj = JSON.parse(res.body);
+      var _d = resobj && resobj[iddomain] && resobj[iddomain].new;
+      if (_d && /^https?:\/\/[^#]+/i.test(_d)) BASEURL = _d;
+    } catch(e) {}
   }
-} else {
-  BASEURL = "https://vkey.vn/" + iddomain;
 }
 
 BASELINK = BASEURL;

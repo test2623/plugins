@@ -67,10 +67,9 @@ console.log("BASEURL " + BASEURL);
 // Tạo List phim ở menu Home
 function getHomeSections() {
       return JSON.stringify([
-          {"slug": "/bang-xep-hang/theo-doi?status=all","title": "Được Yêu Thích","type": "Horizontal"},
-          {"slug": "/bang-xep-hang/ngay?status=all","title": "Top Ngày","type": "Horizontal"},
-          {"slug": "/vi/completed","title": "Truyện Hoàn Thành","type": "Horizontal"},
-          {"slug": "/vi/latest","title": "Truyện Mới","type": "Grid"}
+          {"slug": "/vi/latest","title": "Truyện Mới","type": "Horizontal"},
+          {"slug": "/vi/series","title": "Tất Cả","type": "Horizontal"},
+          {"slug": "/vi/completed","title": "Truyện Hoàn Thành","type": "Grid"}
       ]);
   }
   

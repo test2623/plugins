@@ -85,12 +85,22 @@ function getHomeSections() {
 }
 
 function getPrimaryCategories() {
-    return JSON.stringify([
+    var base = [
         { name: 'Phim lẻ', slug: 'phim-le' },
         { name: 'Phim bộ', slug: 'phim-bo' },
         { name: 'TV Shows', slug: 'tv-shows' },
         { name: 'Hoạt hình', slug: 'hoat-hinh' }
-    ]);
+    ];
+    // Thể loại lấy sẵn từ parser hardcode — không fetch runtime.
+    try {
+        var genres = JSON.parse(parseCategoriesResponse(""));
+        var seen = {};
+        base.forEach(function(x){ seen[x.slug] = true; });
+        genres.forEach(function(g){
+            if (g && g.slug && !seen[g.slug]) { seen[g.slug] = true; base.push({ name: g.name, slug: g.slug }); }
+        });
+    } catch (e) {}
+    return JSON.stringify(base);
 }
 
 function getFilterConfig() {

@@ -25,7 +25,7 @@ var UA = "Mozilla/5.0 (Linux; Android 13; SM-G991B) AppleWebKit/537.36 (KHTML, l
 //   Plugins/movie/kids_cartoons.json      : 3 card series (351B, đã cào sẵn)
 //   Plugins/movie/cartoon_eps/<slug>.json : tập + thumb từng tập
 // =============================================================================
-var CT_CDN = "https://vaxplugins.alokillgtv05.workers.dev/Plugins/movie/";
+var CT_CDN = "https://vaxplugins.alokillgtv05.workers.dev/PluginsV2/movie/";
 var CT_CDN_FALLBACK = "https://raw.githubusercontent.com/alokillgtv04/vaxplugins/main/Plugins/movie/";
 var CT_IMG_PROXY = "https://img.alokillgtv03.workers.dev/?url=";
 /* ⚠️ PHẢI dùng www: cert TLS của topcartoons.tv (không www) chỉ cấp cho

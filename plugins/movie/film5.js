@@ -1052,7 +1052,7 @@ function parseDetailResponse(html, apiUrl, datasend) {
         // → chặn + báo. Khi native cập nhật hỗ trợ, bật lại khối DASH DRM bên dưới.
         if (!streamUrl && hasDrmOnly) {
             log("Phim DRM → native chưa hỗ trợ widevine → chặn");
-            vaxToast("Phim này là bản quyền, chỉ xem được trên ứng dụng chính thức. Vui lòng xem phim khác.", 5000);
+            vaxToast("Phim đã bị xoá vì lý do bản quyền, vui lòng xem phim khác nhé.", 5000);
             return JSON.stringify({ url: "", mimeType: "", isEmbed: false, headers: {}, error: "drm_protected", _lockEpisodes: true });
             /* KHI NATIVE HỖ TRỢ WIDEVINE — bỏ return trên và bật:
             var dashD = d.url_dash_drm || d.url_dash_drm_h265 || "";

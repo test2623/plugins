@@ -351,6 +351,25 @@ function getUrlSearch(keyword, filtersJson) {
 // ===== HÀM TẠO URL END ======
 
 // ===== HÀM TẠO KHỐI LIST PHIM BEGIN ======
+function pltPosterFrom($a) {
+    var img = $a.find("img");
+    if (!img.length) img = $a.parent().find("img");
+    var src = img.attr("src") || img.attr("data-src") || img.attr("data-lazy-src") ||
+        img.attr("data-original") || img.attr("data-image") || "";
+    if (!src || src.indexOf("data:image") === 0) {
+        var srcset = img.attr("srcset") || img.attr("data-srcset") || "";
+        var sm = srcset.match(/(?:^|,)\s*([^\s,]+)/);
+        if (sm) src = sm[1];
+    }
+    // Một số CDN ảnh bị chặn theo ISP; ảnh có onerror trỏ host dự phòng.
+    if (/cdncloudsw\.com/i.test(src)) {
+        var oe = img.attr("onerror") || "";
+        var fm = oe.match(/src\s*=\s*['"]([^'"]+)['"]/i);
+        if (fm && fm[1]) src = fm[1];
+    }
+    return src || "";
+}
+
 function parseListResponse(html, $url) {
     console.log("listMV\n" + $url)
     try {
@@ -374,8 +393,7 @@ function parseListResponse(html, $url) {
             var id = $a.attr("href");
             var title = $a.attr("data-title") || $a.find(".rc-ttl").text() || $a.attr("aria-label") || $a.find(".card-title").text() || "";
             title = String(title).replace(/^Xem\s+/i, "").trim();
-            var poster = $a.find("img").attr("src");
-            if (!poster && $a.find("img").attr("data-src")) poster = $a.find("img").attr("data-src");
+            var poster = pltPosterFrom($a);
             var year = $a.attr("data-year") || "";
             var epCurrent = $a.attr("data-ep") || "";
             var meta = $a.find(".rc-meta").text().replace(/\s+/g, " ").trim();
@@ -406,7 +424,7 @@ function parseListResponse(html, $url) {
             $doc.find(".list-film li").each(function() {
                 var id = this.find("a").attr("href");
                 var title = this.find("a").attr("title");
-                var poster = this.find("img").attr("src");
+                var poster = pltPosterFrom(this);
                 var background = poster;
                 var quality = this.find(".HD").text();
                 var episode_current = this.find(".status").text();

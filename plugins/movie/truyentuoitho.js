@@ -422,7 +422,7 @@ function parseMovieDetail(html, url) {
       var matchNum = chapName.match(/\d+/);
       if (matchNum) chapNumber = matchNum[0];
       episodes.push({
-        id: linkStream,
+        id: list_array[i].url || linkStream,
         name: chapName,
         slug: "chuong-" + chapNumber
       });
@@ -496,9 +496,18 @@ function parseValue(item) {
     
     try {
       var stream = url.replace("&status=false","")
+      var imgs = [];
+      var $doc2 = _$(html);
+      [".reading-content img", ".chapter-content img", ".page-chapter img", "#images_container img"].forEach(function(sel) {
+        $doc2.find(sel).each(function() {
+          var u = this.attr("data-src") || this.attr("data-original") || this.attr("src");
+          if (u && u.indexOf("data:") !== 0 && u.indexOf("http") >= 0 && imgs.indexOf(u) < 0) imgs.push(u);
+        });
+      });
       var $return = JSON.stringify({
         url: stream,
         isEmbed: false,
+        images: imgs,
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
           "Block-Ads": "false",

@@ -183,6 +183,45 @@ function getUrlSearch(keyword, filtersJson) {
 // ===== HÀM TẠO URL END ======
 
 // ===== HÀM TẠO KHỐI LIST PHIM BEGIN ======
+function nsDecodeJsonString(v) {
+    try { return JSON.parse('"' + String(v || '') + '"'); } catch (e) { return String(v || ''); }
+}
+
+// Fallback cho WebView/native khi API search mã hoá không giải được:
+// trang /search của Netshort vẫn nhúng danh sách kết quả trong RSC JSON.
+function searchItemsFromHtml(html) {
+    var src = String(html || "").replace(/\\"/g, '"').replace(/\\\//g, "/");
+    var out = [];
+    if (!src || src.indexOf("shortPlayNameUrl") < 0) return out;
+    // Mỗi card là 1 object có shortPlayLibraryId ... totalEpisode.
+    var objRe = /"shortPlayLibraryId"\s*:\s*"[^"]*"([\s\S]*?)"totalEpisode"\s*:\s*(\d+)/g;
+    var m;
+    while ((m = objRe.exec(src)) !== null) {
+        var block = m[0] || "";
+        var pathM = block.match(/"shortPlayNameUrl"\s*:\s*"((?:\\.|[^"\\])*)"/);
+        if (!pathM) continue;
+        var path = nsDecodeJsonString(pathM[1] || "");
+        if (!path || path.indexOf('/episode/') < 0) continue;
+        var nameM = block.match(/"shortPlayNameNoHL"\s*:\s*"((?:\\.|[^"\\])*)"/) ||
+                    block.match(/"shortPlayName"\s*:\s*"((?:\\.|[^"\\])*)"/);
+        var coverM = block.match(/"shortPlayCover"\s*:\s*"((?:\\.|[^"\\])*)"/);
+        var title = nameM ? nsDecodeJsonString(nameM[1]) : "";
+        var cover = coverM ? nsDecodeJsonString(coverM[1]) : "";
+        if (!title || !path) continue;
+        out.push({
+            "id": BASEURL + path,
+            "title": title,
+            "quality": "HD",
+            "episode_current": "Full " + m[2] + " tập",
+            "posterUrl": cover,
+            "backdropUrl": cover,
+            "year": "",
+            "lang": ""
+        });
+    }
+    return out;
+}
+
 function parseListResponse(html, url) {
     if (url && url.indexOf("search") > -1) {
         try {
@@ -237,6 +276,7 @@ function parseListResponse(html, url) {
             var totalCount = parseInt(dataNode.total || dataNode.totalCount || 0, 10);
             var totalPages = totalCount > 0 ? Math.ceil(totalCount / 20) : (searchItems.length >= 20 ? curPage + 1 : curPage);
 
+            if (searchItems.length === 0) searchItems = searchItemsFromHtml(html);
             return JSON.stringify({
                 "items": searchItems,
                 "pagination": {
@@ -246,9 +286,10 @@ function parseListResponse(html, url) {
             });
         } catch (errSearch) {
             log("parseListResponse[search_err]:\n " + errSearch);
+            var fallbackItems = searchItemsFromHtml(html);
             return JSON.stringify({
-                "items": [],
-                "pagination": { "currentPage": 1, "totalPages": 1 }
+                "items": fallbackItems,
+                "pagination": { "currentPage": 1, "totalPages": fallbackItems.length >= 20 ? 2 : 1 }
             });
         }
     }

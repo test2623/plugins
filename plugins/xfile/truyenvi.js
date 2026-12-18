@@ -69,10 +69,10 @@ if (NEWDOMAIN) {
 // Tạo List phim ở menu Home
 function getHomeSections() {
       return JSON.stringify([
-          {"slug": "/bang-xep-hang/theo-doi?status=all","title": "Được Yêu Thích","type": "Horizontal"},
-          {"slug": "/danh-sach-truyen/xem-nhieu/","title": "Xem Nhiều","type": "Horizontal"},
-          {"slug": "/vi/completed","title": "Truyện Hoàn Thành","type": "Horizontal"},
-          {"slug": "/danh-sach-truyen/moi-dang/","title": "Truyện Mới","type": "Grid"}
+          {"slug": "/danh-sach-truyen/moi-dang","title": "Truyện Mới","type": "Horizontal"},
+          {"slug": "/danh-sach-truyen/xem-nhieu","title": "Xem Nhiều","type": "Horizontal"},
+          {"slug": "/danh-sach-truyen/cap-nhat-chuong-moi","title": "Mới Cập Nhật","type": "Horizontal"},
+          {"slug": "/the-loai","title": "Thể Loại","type": "Grid"}
       ]);
   }
   
@@ -409,9 +409,10 @@ function parseMovieDetail(html, url) {
               href = BASELINK + href
             }
             var name = this.text().trim() || href; // lấy text làm tên
-          // https://truyenvi.com/age-valid?url=https://truyenvi.com/truyen/affair-hidden-in-the-leaves-naruto-2/affair-hidden-in-the-leaves-naruto-2-2&cookie=age_valid=true
+          // URL gốc để native reader tải trực tiếp; giữ url age-valid cho luồng cũ.
             list_array.push({
                 url: BASELINK + "/age-valid?url=" + encodeURI(href),
+                stream: href,
                 name: name
             });
         });
@@ -489,7 +490,7 @@ function parseMovieDetail(html, url) {
             var namepg = "Chương " + chapNumber;
 
             episodes.push({
-                id: linkStream,
+                id: list_array[$j].stream || linkStream,
                 name: namepg,
                 slug: "chuong-" + chapNumber
             });
@@ -550,9 +551,18 @@ function parseMovieDetail(html, url) {
     
     try {
       var stream = url.replace("&status=false","")
+      var imgs = [];
+      var $doc2 = _$(html);
+      ["#content-page img", ".content-page img", ".iq-card-body img"].forEach(function(sel) {
+        $doc2.find(sel).each(function() {
+          var u = this.attr("data-src") || this.attr("data-original") || this.attr("src");
+          if (u && u.indexOf("data:") !== 0 && u.indexOf("http") >= 0 && imgs.indexOf(u) < 0) imgs.push(u);
+        });
+      });
       var $return = JSON.stringify({
         url: stream,
         isEmbed: false,
+        images: imgs,
         headers: {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
           "Block-Ads": "false",

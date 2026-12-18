@@ -120,9 +120,9 @@ function getUrlList(slug, filtersJson) {
 }
 // https://truyenggvn.com/tim-kiem/trang-3.html?q=c%C3%B4%20g%C3%A1i
 function getUrlSearch(keyword, filtersJson) {
-      var paramSearch = "/tim-kiem/";
-      var charsearch = ".html?q="
-      var paramPage = "trang-";
+      var paramSearch = "/tim-kiem/tim-truyen/?q=";
+      var charsearch = "";
+      var paramPage = "&page=";
       try {
           var page = 1;
           if (filtersJson) {
@@ -135,7 +135,7 @@ function getUrlSearch(keyword, filtersJson) {
           }
           var encodedKeyword = encodeURIComponent(keyword || "");
           
-          var resultUrl = BASELINK + paramSearch +  paramPage + page + charsearch + encodedKeyword;
+          var resultUrl = BASELINK + paramSearch + encodedKeyword + paramPage + page;
   
           var finalUrl = resultUrl.replace(/([^:]\/)\/+/g, "$1");
           

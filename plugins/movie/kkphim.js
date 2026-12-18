@@ -41,7 +41,34 @@ function getPrimaryCategories() {
         { name: 'Phim thuyết minh', slug: 'phim-thuyet-minh' },
         { name: 'Phim lồng tiếng', slug: 'phim-long-tieng' },
         { name: 'Subteam', slug: 'subteam' },
-        { name: 'Phim chiếu rạp', slug: 'phim-chieu-rap' }
+        { name: 'Phim chiếu rạp', slug: 'phim-chieu-rap' },
+        // Thể loại (the-loai) — nhúng sẵn để native không phải fetch runtime.
+        { name: 'Bí Ẩn', slug: 'bi-an' },
+        { name: 'Chiến Tranh', slug: 'chien-tranh' },
+        { name: 'Chính Kịch', slug: 'chinh-kich' },
+        { name: 'Cổ Trang', slug: 'co-trang' },
+        { name: 'Gia Đình', slug: 'gia-dinh' },
+        { name: 'Hài Hước', slug: 'hai-huoc' },
+        { name: 'Hành Động', slug: 'hanh-dong' },
+        { name: 'Hình Sự', slug: 'hinh-su' },
+        { name: 'Học Đường', slug: 'hoc-duong' },
+        { name: 'Khoa Học', slug: 'khoa-hoc' },
+        { name: 'Kinh Dị', slug: 'kinh-di' },
+        { name: 'Kinh Điển', slug: 'kinh-dien' },
+        { name: 'Lịch Sử', slug: 'lich-su' },
+        { name: 'Miền Tây', slug: 'mien-tay' },
+        { name: 'Phim Ngắn', slug: 'phim-ngan' },
+        { name: 'Phiêu Lưu', slug: 'phieu-luu' },
+        { name: 'Thần Thoại', slug: 'than-thoai' },
+        { name: 'Thể Thao', slug: 'the-thao' },
+        { name: 'Trẻ Em', slug: 'tre-em' },
+        { name: 'Tài Liệu', slug: 'tai-lieu' },
+        { name: 'Tâm Lý', slug: 'tam-ly' },
+        { name: 'Tình Cảm', slug: 'tinh-cam' },
+        { name: 'Viễn Tưởng', slug: 'vien-tuong' },
+        { name: 'Võ Thuật', slug: 'vo-thuat' },
+        { name: 'Âm Nhạc', slug: 'am-nhac' },
+        { name: 'Phim 18+', slug: 'phim-18' }
     ]);
 }
 

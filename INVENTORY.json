@@ -53,8 +53,8 @@
     },
     {
       "file": "plugins/movie/asupnimer.js",
-      "sha256": "9b967d1e5264d330470fd4e942d24761f7d28db85223216214e97b7a108bcca1",
-      "bytes": 24301,
+      "sha256": "a5258294a647be4da3a3a7639eaa00b2241095dd003a4e1d77e1163e55e63b01",
+      "bytes": 24303,
       "publicCopyChanged": false
     },
     {
@@ -83,8 +83,8 @@
     },
     {
       "file": "plugins/movie/cartoon.js",
-      "sha256": "f6f70298a8889bfe88d064a126f71fe97b4783f6e932f91adc1d2d3bd473c5a6",
-      "bytes": 21504,
+      "sha256": "28ac739c2179a7de48c34cbfad604f79d597f0a4f40dd20ce0f6514fef89d4bb",
+      "bytes": 21506,
       "publicCopyChanged": false
     },
     {
@@ -173,8 +173,8 @@
     },
     {
       "file": "plugins/movie/film5.js",
-      "sha256": "0ebdaf8bb6e4e58cd6bc56463785022f1211e41393aa5af57c6f33c1bb8ba889",
-      "bytes": 51858,
+      "sha256": "3f001090ddeba03077e68b4d416285cce245b733d661ee992a45a61345b118de",
+      "bytes": 51827,
       "publicCopyChanged": false
     },
     {
@@ -245,8 +245,8 @@
     },
     {
       "file": "plugins/movie/hoathinh3.js",
-      "sha256": "f73849eeb092b8d2e464f4653f5bf648273fe71455c0fbd2ecca3b9fb7c0e6cc",
-      "bytes": 51577,
+      "sha256": "23f8f79ba384b49d20fddc645e1a1bad62f8b778560acaf96ff64e19ccff6973",
+      "bytes": 51539,
       "publicCopyChanged": false
     },
     {
@@ -257,8 +257,8 @@
     },
     {
       "file": "plugins/movie/kkphim.js",
-      "sha256": "0a3a21a3168c33fc0b82fc55b12fd0bb62289073ce3b5ad15cb36ccc0f063246",
-      "bytes": 12137,
+      "sha256": "fff89477aecf2765689e78013f7beb076dbdffd848d9cd0960fe06f3ca046b8c",
+      "bytes": 13558,
       "publicCopyChanged": false
     },
     {
@@ -287,20 +287,20 @@
     },
     {
       "file": "plugins/movie/netshort.js",
-      "sha256": "31a1df7139720c668fc9851b24d5cc62a15bbb50175e67f3a74b77db76548c70",
-      "bytes": 84682,
+      "sha256": "7cd341e439c806847e22e475e51bc70a6fab2ac33fd75646f742af60db1383c3",
+      "bytes": 86568,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/nettruyen.js",
-      "sha256": "6060c7bc737e7292ebe34febf0b60de21aa673dd6e42bad81e5ed1a364ecde94",
-      "bytes": 29384,
+      "sha256": "33976ca5483b5e8e8e5133ad0810bc7ffad71b9fb245e23f17edc1b25a4afe10",
+      "bytes": 29372,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/nguoncnew.js",
-      "sha256": "0af1fd8e17000c4f9b78a75cc208cf0c4bd3c1fb68043903935d0b1f7f6af195",
-      "bytes": 24900,
+      "sha256": "b7cea3d88f09c4302be0b09f5fd517f07d23248b7191756eeac33cb6cbde5e7f",
+      "bytes": 25335,
       "publicCopyChanged": false
     },
     {
@@ -335,8 +335,8 @@
     },
     {
       "file": "plugins/movie/phimlongtieng.js",
-      "sha256": "91cc0815b0ea2a753cf80e69bf63ca458fbc6efbcda2e42eda3af1663f551a30",
-      "bytes": 37451,
+      "sha256": "5c824794818458d20b9e1e78023404b0229c7153963e151f2fe13c93cb4d22fd",
+      "bytes": 38112,
       "publicCopyChanged": false
     },
     {
@@ -431,8 +431,8 @@
     },
     {
       "file": "plugins/movie/thieunhi.js",
-      "sha256": "e4892eb4096f9ef71d9fada8d464b8942a52c31cda4ca18b5777d5c56f010c31",
-      "bytes": 75979,
+      "sha256": "5f480f591c1d673e12899e2a9c8982644725489141749661546f8b75e6dee654",
+      "bytes": 75981,
       "publicCopyChanged": false
     },
     {
@@ -443,14 +443,14 @@
     },
     {
       "file": "plugins/movie/truyenggvn.js",
-      "sha256": "b98fb7737ecba695c38161b236aad64dcce9c66b1c0eeca945da5efdc626e6a1",
-      "bytes": 27633,
+      "sha256": "50ae32e45c768735d8da3f41ebbb6e7327c3035821c12a9ec333ee6c5561cde8",
+      "bytes": 27626,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/truyenqq.js",
-      "sha256": "42fbf2a7ae10e142dcedb3618057db4fa31ad3f25fe1c13e65b7946d45d7c80c",
-      "bytes": 31354,
+      "sha256": "115e0789f5e35415426bd140b1591d3cd8652b02e99ca61500dd46e28e9a56b5",
+      "bytes": 31360,
       "publicCopyChanged": false
     },
     {
@@ -461,8 +461,8 @@
     },
     {
       "file": "plugins/movie/truyentuoitho.js",
-      "sha256": "da8f5d440f0c0c1dfa2c20663e8c76a79c8399998e74497d860a941d398f08ce",
-      "bytes": 23010,
+      "sha256": "d7e18886a2d22a43db96cb3521d9018791d5019456735c3569e5a4211ee936af",
+      "bytes": 23490,
       "publicCopyChanged": false
     },
     {
@@ -623,8 +623,8 @@
     },
     {
       "file": "plugins/xfile/1porn.js",
-      "sha256": "e7c75c92b5201d4632c53cc5269630a2abab3b59521f010f0938891d4b2f5d12",
-      "bytes": 16892,
+      "sha256": "8b1492bef8c5b48a38636b89adf0c50758225de539cba20bb9f061d19263f205",
+      "bytes": 824,
       "publicCopyChanged": false
     },
     {
@@ -671,20 +671,20 @@
     },
     {
       "file": "plugins/xfile/bemyhole.js",
-      "sha256": "81a67d49859b5a34b11fe6b866b424bbfba9ce0713b6a49771bebdc55bbb0e2c",
-      "bytes": 24946,
+      "sha256": "592a136f2f33902db036f2ff2a3ccd1a16e887900de6d5e842b43c8c811e1574",
+      "bytes": 830,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/chinesporn.js",
-      "sha256": "3fc71fc0edab042ff534903204e7db30be54fbec110fc045707e93f4a4f5ec98",
-      "bytes": 11717,
+      "sha256": "a60919f70fadbc32e84774dc3e96f7693d8e2cecc4bbac0768f843c5e857ca59",
+      "bytes": 834,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/cnporn.js",
-      "sha256": "3b199cd47ecedc5f567167e6d82b79ff4cd831774f77300c7058d72af91dbbc5",
-      "bytes": 12684,
+      "sha256": "2bfa0585c274ce0a4f16f7f13dfc8a04f5b07de234173ff52b443a3608c44e32",
+      "bytes": 826,
       "publicCopyChanged": false
     },
     {
@@ -695,8 +695,8 @@
     },
     {
       "file": "plugins/xfile/exporntoons.js",
-      "sha256": "6c5938770e2e32dd7698a2021ab0824a5f992ae6def52a79de385aa819784d06",
-      "bytes": 11637,
+      "sha256": "4f8f2212f9a4487533670855a6d2d4a81ddd834cda5a8cd1bac4993f4b344c6a",
+      "bytes": 836,
       "publicCopyChanged": false
     },
     {
@@ -719,26 +719,26 @@
     },
     {
       "file": "plugins/xfile/getav.js",
-      "sha256": "5c2b351d333861406d3a6c1a5d274642dd3cc35ed71586d3da2689d6cc1f0164",
-      "bytes": 22378,
+      "sha256": "4fb42758e469147a945db00f1949d6bf6bf946469db0afd932290106a3f2b1ee",
+      "bytes": 824,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/hanime.js",
-      "sha256": "b8da7074d20badf3f9565905d731d82f120dc1261e086488d0d3d559ac49ee6b",
-      "bytes": 10174,
+      "sha256": "284d44e0341f8a4f432281192b016b2a537e32ddcf4087b1b27ca1b953c3519c",
+      "bytes": 826,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/haysex.js",
-      "sha256": "2ad59e09c8a92011314dca6bf1bc712db71ece59af99aecceec93070ff1b2bf1",
-      "bytes": 37983,
+      "sha256": "e26a61c354867976b9517bb9b4bdd03d65634e5325f31f90c252783ee6f7069e",
+      "bytes": 826,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/hentaihaven.js",
-      "sha256": "4c39054b63afc61eef97b52a7be6541e7ba5632e3817b9253a3e15def1fe1166",
-      "bytes": 23396,
+      "sha256": "25b9ea2812b95afb04cd84bf4584aca0a24d84d59774b8430484de57e7a8376f",
+      "bytes": 836,
       "publicCopyChanged": false
     },
     {
@@ -749,8 +749,8 @@
     },
     {
       "file": "plugins/xfile/hentaiz1.js",
-      "sha256": "3991153ae7a422cd0f2d22fa4dcc52ca705339c65047d98c9308ef060a1a9da1",
-      "bytes": 65586,
+      "sha256": "4d523ee44687d81bf9eeb16f52436b67cee185d2e6d0b1558b3d1ef4abf8fe98",
+      "bytes": 830,
       "publicCopyChanged": false
     },
     {
@@ -761,8 +761,8 @@
     },
     {
       "file": "plugins/xfile/huangdou.js",
-      "sha256": "b837567d5d22049394d9177bd75113a24f0d66c997dfb41fda0073090acc9552",
-      "bytes": 16972,
+      "sha256": "868638cc64787481ebe34df278f1345efe007a55ac5a5f54aab4a3364634e174",
+      "bytes": 830,
       "publicCopyChanged": false
     },
     {
@@ -773,8 +773,8 @@
     },
     {
       "file": "plugins/xfile/huangguovideo.js",
-      "sha256": "7758ce5e8b9e1c5a6251107329902d48409858c44eab9b704dbae772abe7394d",
-      "bytes": 24447,
+      "sha256": "c5db733019c87d1d8d3dab272b307fc525c75d4deccc57919a72c22cf0a3ee63",
+      "bytes": 840,
       "publicCopyChanged": false
     },
     {
@@ -803,14 +803,14 @@
     },
     {
       "file": "plugins/xfile/justporn.js",
-      "sha256": "3a25d8a70d559791ad8a2ab703a9758b4212fca041236463758637627c6a2e1f",
-      "bytes": 17092,
+      "sha256": "f7b4b5d73b8482a08dc21c15be3ea5e755e4bc9dcf8eb49cb525585faf024eae",
+      "bytes": 830,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/kanav.js",
-      "sha256": "859445bb43ef3df6c8f3b41542e7d737c73727557db9d7ee7041f7db46e715d5",
-      "bytes": 21540,
+      "sha256": "dada6ae772f210c1c9d32249ce8d0121f1efe62e5b14e5ac7c3dbbb734de552f",
+      "bytes": 824,
       "publicCopyChanged": false
     },
     {
@@ -821,8 +821,8 @@
     },
     {
       "file": "plugins/xfile/krx18.js",
-      "sha256": "8c86968a8dc047e1f72b6c771308395bd701496d25604a6f1a8241ffcc5d64ad",
-      "bytes": 54907,
+      "sha256": "2e358394cb9e9d99da1e959d2071d2d56e3b7b04681e5216d9b278769befce5f",
+      "bytes": 57112,
       "publicCopyChanged": false
     },
     {
@@ -857,8 +857,8 @@
     },
     {
       "file": "plugins/xfile/missav.js",
-      "sha256": "5eb0abdcdca76f3bf3d06a9955ab3b7c419a82fd450871c94c34b167608e9c6e",
-      "bytes": 35071,
+      "sha256": "5e76534cc31e1c230772c5406119e82b4f14cd75041113dc432a9e9e85ced352",
+      "bytes": 826,
       "publicCopyChanged": false
     },
     {
@@ -893,8 +893,8 @@
     },
     {
       "file": "plugins/xfile/phimsexai.js",
-      "sha256": "972bfb1337ac5e25201e07e29210c265a246df0260642fb6aaa5f5b6f3d5f2e2",
-      "bytes": 47621,
+      "sha256": "658f41366609f4ccf46aa4b8b3276f477da1331b065efc044c55a68df3f1a77a",
+      "bytes": 832,
       "publicCopyChanged": false
     },
     {
@@ -905,8 +905,8 @@
     },
     {
       "file": "plugins/xfile/popkontv.js",
-      "sha256": "37116e31f9ae2d87c808f3889d0c6fca9681b335e00d9f3128e473d35a872d3f",
-      "bytes": 11212,
+      "sha256": "532a12d8484d31db67e1a4ac740d18211225db381dacb410a33acf39079e7a10",
+      "bytes": 830,
       "publicCopyChanged": false
     },
     {
@@ -917,14 +917,14 @@
     },
     {
       "file": "plugins/xfile/porna91shorts.js",
-      "sha256": "f6a355a89d1e6b726c961a47225bb495ff56df127f3d034f0fd9f6609c672158",
-      "bytes": 20491,
+      "sha256": "fbd0e570ce7844ee5dd40e81c48f946b64f288a3a26ec78f614f5932c75cc82f",
+      "bytes": 840,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/redgifs.js",
-      "sha256": "121ba6648b1b35b17273211836bba51105611f1866c8ca8ab9d45fbf605f0475",
-      "bytes": 10544,
+      "sha256": "a77da45c09074d937ee4c320e80dc12e0779b623b64460d65a24f0c4f95db1d3",
+      "bytes": 828,
       "publicCopyChanged": false
     },
     {
@@ -935,8 +935,8 @@
     },
     {
       "file": "plugins/xfile/saymanhwa.js",
-      "sha256": "6e6888d78ee706ba93148feb808b107e32fb51d8488b58911a9e718cec8bbde0",
-      "bytes": 26240,
+      "sha256": "e332a7527bec434c7d219d4da708e1332c7c548ffbb535214d2f860621f209c5",
+      "bytes": 26110,
       "publicCopyChanged": false
     },
     {
@@ -959,8 +959,8 @@
     },
     {
       "file": "plugins/xfile/sextop2.js",
-      "sha256": "466b8b52967b3bf1f80160159a80408e6a5e3922c9a5adec2776f0dbe866bb2a",
-      "bytes": 17906,
+      "sha256": "c6e71c2c15f609a655368e165624ffd573e51a1361adfa9d1d2226b7b243b858",
+      "bytes": 828,
       "publicCopyChanged": false
     },
     {
@@ -977,8 +977,8 @@
     },
     {
       "file": "plugins/xfile/short91.js",
-      "sha256": "a788331fc64f75c1eb8e547c104e38f65c10223a9db1a063c90fd3b980b0afb5",
-      "bytes": 11520,
+      "sha256": "b6e41bc70ffd42e7b7bc45f7b5117cc8d2e1bf70780f47c419b7868eb427bd8f",
+      "bytes": 828,
       "publicCopyChanged": false
     },
     {
@@ -989,14 +989,14 @@
     },
     {
       "file": "plugins/xfile/soopvideo.js",
-      "sha256": "d079c2b8e0c6441302aa2b954fda91e1ba75e7634a78511b1e3f9035dec27f48",
-      "bytes": 14462,
+      "sha256": "c55135a24980d8e59678eef3a564184f541f54fae786b9cef79c40a8efe5c7b3",
+      "bytes": 832,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/spankbang.js",
-      "sha256": "403e30832d0f336acbec998020908d0a697676758cc2ac801ca3a770324122a8",
-      "bytes": 14662,
+      "sha256": "39bba18d099e7d6c5cb437e1b4ff269c24faa3069238cf95a39a14b21b559adc",
+      "bytes": 832,
       "publicCopyChanged": false
     },
     {
@@ -1013,14 +1013,14 @@
     },
     {
       "file": "plugins/xfile/taiav.js",
-      "sha256": "dbd9ca8fcaec4b9eb09a8cabc6a56d606a1df35cb5cb3a773265e852d8e00a1a",
-      "bytes": 19539,
+      "sha256": "e57c96424f586018279ab65fbd6760d9b53ce4faf3b50c1241032fa00297482c",
+      "bytes": 824,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/tikporn.js",
-      "sha256": "79934ece197241cd946910512ed3ee890324aaa7a8ffa561e10a7290399c4192",
-      "bytes": 13688,
+      "sha256": "31894cdd6150cc79564580bf9d3986be0c7879b946781c18d00c79722a5d6184",
+      "bytes": 828,
       "publicCopyChanged": false
     },
     {
@@ -1043,8 +1043,8 @@
     },
     {
       "file": "plugins/xfile/truyenvi.js",
-      "sha256": "663be60a8b16bfb55e1a64cff5aae492d95d9bd13469fcdf02af13904c31b73e",
-      "bytes": 25910,
+      "sha256": "626c2156e26654a7181b387ccba878514838e22ff1ebfbce85c9eedd4d333039",
+      "bytes": 26306,
       "publicCopyChanged": false
     },
     {
@@ -1055,14 +1055,14 @@
     },
     {
       "file": "plugins/xfile/viet69.js",
-      "sha256": "410aa56b77659af1978556502e501ac1db44e735dc31f086d388fced1a1b81b6",
-      "bytes": 39614,
+      "sha256": "5f8956d9c8da59b957abfb78299718c10c9ce699705bacf66c8b12b871d64568",
+      "bytes": 826,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/vinahentai.js",
-      "sha256": "ef8f5b6f479c67976b8c51d3f87fff942c4ecbe33f7418dede49182188e58825",
-      "bytes": 26670,
+      "sha256": "34a5f46c5eedc275b4a101e9ce99d487d62bb1cb9bfecf4effcdede32801b6d8",
+      "bytes": 837,
       "publicCopyChanged": false
     },
     {
@@ -1073,8 +1073,8 @@
     },
     {
       "file": "plugins/xfile/vlxxai.js",
-      "sha256": "1a10ecb90b940e5386ec26963dd3ef35a94af824541e4c223c0889b1d3876cad",
-      "bytes": 34745,
+      "sha256": "99af077ae84ea0d4c8ea79ef25fbd9779fde5fd7c307f0eabeed3b62eeeaff9e",
+      "bytes": 826,
       "publicCopyChanged": false
     },
     {
@@ -1103,8 +1103,8 @@
     },
     {
       "file": "plugins/xfile/xsexsub.js",
-      "sha256": "08d4669b4076f513a5f258bbe6bc0505b9a255817dda986094a23b4882b3df86",
-      "bytes": 35567,
+      "sha256": "fffd9ea5dc559cd9539f26dbd53d6f16b616e9fccf33a0874461587c5c542949",
+      "bytes": 828,
       "publicCopyChanged": false
     },
     {

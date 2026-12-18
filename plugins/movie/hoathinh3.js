@@ -843,7 +843,7 @@ function parseMovieDetail(html, apiUrl) {
         if (status === "drm") {
             log("parseMovieDetail: phim DRM bản quyền → chặn render tập");
             reportBlacklist(d.id, "drm");
-            vaxToast("Phim này là bản quyền, chỉ xem được trên ứng dụng chính thức. Vui lòng xem phim khác.", 5000);
+            vaxToast("Phim đã bi xoá vì lý do bản quyền, vui lòng xem phim khác.", 5000);
             servers = [{ name: "Phim bản quyền (không hỗ trợ)", episodes: [] }];
         } else if (status === "dead") {
             log("parseMovieDetail: phim lỗi/bị xoá → chặn render tập");
