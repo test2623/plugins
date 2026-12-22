@@ -63,7 +63,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "nguoncnew",
         "name": "Phim NguonC VIP",
-        "version": "3.3",
+        "version": "3.4",
         "baseUrl": "https://phim.nguonc.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/nguoncnew.png",
         "isEnabled": true,
@@ -522,6 +522,27 @@ function nguoncEmbedResult(url) {
     };
 }
 
+var __nguoncStreamCache = {};
+function nguoncResolveCached(api) {
+    var key = String(api || "");
+    var now = Date.now();
+    var hit = __nguoncStreamCache[key];
+    if (hit && hit.data && (now - hit.at) < 60000) return hit.data;
+    var data = nguoncResolve(key);
+    __nguoncStreamCache[key] = { at: now, data: data };
+    return data;
+}
+function getStreamLink(episodeId, datasend) {
+    try {
+        var api = String(episodeId || "").split("|")[0];
+        if (!/^https?:\/\//i.test(api)) return "";
+        return JSON.stringify(nguoncResolveCached(api));
+    } catch (e) {
+        console.log("NguonC getStreamLink error: " + (e && e.message ? e.message : e));
+        return "";
+    }
+}
+
 function parseDetailResponse(html, url) {
     var api = String(url || html || "").split("|")[0];
     try {
@@ -533,7 +554,7 @@ function parseDetailResponse(html, url) {
             }
         } catch (cacheErr) {}
 
-        var result = nguoncResolve(api);
+        var result = nguoncResolveCached(api);
         console.log("NguonC direct: " + nguoncOrigin(result.baseUrl) + " (" + result.m3u8Content.split(/\r?\n/).length + " dòng, url=" + (result.url.indexOf("blob:") === 0 ? "blob" : "playlist") + ")");
         return JSON.stringify(result);
     } catch (e) {

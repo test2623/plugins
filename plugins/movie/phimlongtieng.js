@@ -8,7 +8,7 @@ function getManifest() {
     return JSON.stringify({
       "id": "phimlongtieng",
       "name": "Phim Lồng Tiếng [MOVIE]",
-      "version": "3.3",
+      "version": "3.4",
       "author": "Alokillgtv",
       "info": "Stream abyss native (playhydrax/?v=) qua AbyssPlayer + fallback HLS relay.",
       "baseUrl": "https://www.baprangtv.com",
@@ -616,9 +616,92 @@ function parseMovieDetail(html, url) {
 
 // ===== HÀM TẠO XỬ LÝ STREAM PHIM BEGIN ======
 {
+
+var __pltResolveCache = {};
+if (typeof getparam !== "function") {
+  function getparam(url, name) {
+    var m = new RegExp("[?&]" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "=([^&#]*)", "i").exec(String(url || ""));
+    if (!m) return "";
+    try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+  }
+}
+function pltServerNo(url) {
+  var m = String(url || "").match(/[?&]server=(\d+)/i);
+  return m ? (parseInt(m[1], 10) || 1) : 1;
+}
+function pltDecodePlay2(link) {
+  var s = String(link || "");
+  if (s.indexOf("hash=") === -1) return "";
+  var h = getparam(s, "hash");
+  if (!h) return "";
+  try {
+    var out = BASE64.decode(h);
+    return /^https?:\/\//i.test(out) ? out : "";
+  } catch (e) { return ""; }
+}
+function pltResolveData(watchUrl) {
+  var key = String(watchUrl || "");
+  var now = Date.now();
+  var hit = __pltResolveCache[key];
+  if (hit && hit.data && (now - hit.at) < 300000) return hit.data;
+  if (typeof httpRequest !== "function") return null;
+  try {
+    var rr = httpRequest(PLT_RESOLVER + "/resolve?u=" + encodeURIComponent(key), {
+      method: "GET",
+      headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36" },
+      timeout: 30000
+    });
+    if (!rr || !rr.isSuccessful || !rr.body) return null;
+    var data = JSON.parse(String(rr.body));
+    if (data && (data.m3u8 || data.abyss || data.serverLinks)) {
+      __pltResolveCache[key] = { at: now, data: data };
+      return data;
+    }
+  } catch (e) { console.log("PLT resolve[err]: " + e); }
+  return null;
+}
+function pltStreamJSON(watchUrl) {
+  var watch = pltRealUrl(watchUrl);
+  if (!watch || !/^https?:\/\//i.test(watch)) return "";
+  var data = pltResolveData(watch);
+  if (!data) return "";
+  var server = pltServerNo(watch);
+  var candidates = [];
+  if (data.m3u8) candidates.push({ url: data.m3u8, mime: "application/x-mpegURL" });
+  var links = data.serverLinks || [];
+  for (var i = 0; i < links.length; i++) {
+    var dec = pltDecodePlay2(links[i]);
+    if (!dec) continue;
+    if (/\.m3u8(?:[?#]|$)/i.test(dec)) candidates.push({ url: dec, mime: "application/x-mpegURL" });
+    else if (/\.(mp4|webm)(?:[?#]|$)/i.test(dec)) candidates.push({ url: dec, mime: "video/mp4" });
+  }
+  var pick = candidates[0] || null;
+  if (server > 1 && candidates.length > 1) pick = candidates[(server - 1) % candidates.length];
+  if (!pick && data.abyss) pick = { url: String(data.abyss), mime: "", embed: false };
+  if (!pick && data.m3u8) pick = { url: data.m3u8, mime: "application/x-mpegURL" };
+  if (!pick) return "";
+  var site = (BASEURL || "").replace(/\/+$/, "");
+  return JSON.stringify({
+    url: pick.url,
+    mimeType: pick.mime || "application/x-mpegURL",
+    isEmbed: false,
+    headers: {
+      "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36",
+      "Referer": watch,
+      "Origin": site
+    },
+    subtitles: []
+  });
+}
+function getStreamLink(episodeId, datasend) {
+  try { return pltStreamJSON(episodeId) || ""; } catch (e) { return ""; }
+}
+
   function parseDetailResponse(html, url) {
   console.log("parseDetailResponse dang xu ly: " + url);
   try {
+    var fast = pltStreamJSON(url);
+    if (fast) return fast;
     var sourceHTML = html;
     var $doc = _$(sourceHTML);
     var stream = "";
