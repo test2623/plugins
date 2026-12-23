@@ -9,6 +9,7 @@ var STREAM_HEADERS = {
   "Origin": "https://www.tiktok.com"
 };
 var CACHE = {};
+var HOME_SEEN = {};
 
 function logPine(msg) {
   try { console.log("[PineDrama] " + msg); } catch (e) {}
@@ -467,6 +468,54 @@ function cleanUrl(raw) {
   return raw.slice(0, end);
 }
 
+
+function episodePayload(ep) {
+  try { return jsonParse(ep && ep.datasend, {}); } catch (e) { return {}; }
+}
+function episodeScore(ep) {
+  var data = episodePayload(ep);
+  var subs = data.subtitles || [];
+  var hasVie = false, hasAny = !!subs.length;
+  for (var i = 0; i < subs.length; i++) {
+    if (/việt|viet|vie\b/i.test(toStr(subs[i].lang))) { hasVie = true; break; }
+  }
+  var seq = Number(data.seq || 0) || 0;
+  return (hasVie ? 100 : 0) + (hasAny ? 10 : 0) + (data.url ? 1 : 0) + (seq ? 0.01 : 0);
+}
+function episodeSeq(ep) {
+  var data = episodePayload(ep);
+  var seq = Number(data.seq || 0) || 0;
+  if (!seq) {
+    var m = toStr(ep && (ep.slug || ep.name || "")).match(/(?:ep-|tập\s*)(\d+)/i);
+    if (m) seq = Number(m[1]) || 0;
+  }
+  return seq;
+}
+function dedupeEpisodes(episodes) {
+  var best = {}, order = [];
+  for (var i = 0; i < (episodes || []).length; i++) {
+    var ep = episodes[i];
+    if (!ep) continue;
+    var seq = episodeSeq(ep);
+    var key = seq ? ("ep-" + seq) : toStr(ep.slug || ep.id || ep.name);
+    if (!key) continue;
+    var score = episodeScore(ep);
+    if (!best[key]) order.push(key);
+    if (!best[key] || score > best[key].score) best[key] = { ep: ep, score: score, seq: seq };
+  }
+  var out = [];
+  for (var j = 0; j < order.length; j++) {
+    var row = best[order[j]];
+    if (row) out.push(row.ep);
+  }
+  out.sort(function (a, b) {
+    var sa = episodeSeq(a) || 999999;
+    var sb = episodeSeq(b) || 999999;
+    return sa - sb;
+  });
+  return out;
+}
+
 function parseDetailFromText(rawText, cid) {
   if (!rawText) return { episodes: [], total: 0, meta: null };
   var itemRegex = /item_id=([0-9]{18,20})/g;
@@ -562,6 +611,7 @@ function parseDetailFromText(rawText, cid) {
     });
   }
 
+  episodes = dedupeEpisodes(episodes);
   logPine("parseDetailFromText cid=" + cid + " items=" + items.length + " episodes=" + episodes.length + " total=" + total);
   return { episodes: episodes, total: total, meta: null };
 }
@@ -606,6 +656,7 @@ function parseDetail(raw, cid) {
     if (!total) total = meta ? meta.total : 0;
   }
 
+  episodes = dedupeEpisodes(episodes);
   logPine("parseDetail validEpisodes=" + episodes.length);
   return { episodes: episodes, total: total, meta: meta };
 }
@@ -634,7 +685,7 @@ function buildDetail(collectionId, fallback) {
     }
   }
 
-  var episodes = parsed.episodes.slice(0);
+  var episodes = dedupeEpisodes(parsed.episodes.slice(0));
   var guard = 0;
   while (parsed.total > episodes.length && episodes.length > 0 && guard < 5) {
     guard++;
@@ -663,6 +714,7 @@ function buildDetail(collectionId, fallback) {
     }
     if (!added) break;
   }
+  episodes = dedupeEpisodes(episodes);
   var meta = parsed.meta || {};
   var title = cleanTitle(meta.desc) || cleanTitle(meta.seriesTitle) || fallback.title || meta.seriesTitle || "PineDrama";
   var poster = fallback.posterUrl || meta.cover || "";
@@ -843,34 +895,39 @@ function getHomeFeed(page) {
   var cachedResult = cached(key);
   if (cachedResult) return cachedResult;
 
-  // Sử dụng từ khóa tổng quát "phim" để phân trang vô hạn mượt mà
-  var search = searchPine("phim", page);
-  var items = (search && search.items) ? search.items : [];
+  var items = [];
+  function addItems(list) {
+    for (var i = 0; i < (list || []).length; i++) {
+      var it = list[i];
+      if (!it || !it.id || HOME_SEEN[it.id]) continue;
+      HOME_SEEN[it.id] = 1;
+      items.push(it);
+    }
+  }
 
-  // Nếu trang 1 tìm kiếm rỗng, fallback kết hợp từ các thể loại hot
-  if ((!items || !items.length) && page === 1) {
+  // Trang đầu: lấy feed thật của TikTok + search để có thêm phim mới.
+  if (page === 1) {
+    try { addItems(parseFeed(xhrBinary(feedUrl()))); } catch (e) {}
+  }
+  var search = searchPine("phim", page);
+  addItems((search && search.items) ? search.items : []);
+
+  // Fallback trang 1 nếu cả feed/search đều rỗng.
+  if (!items.length && page === 1) {
     var defaultKeywords = ["tổng tài", "trả thù", "tình cảm", "ngôn tình"];
-    var seen = {};
-    items = [];
     for (var k = 0; k < defaultKeywords.length; k++) {
       var s = searchPine(defaultKeywords[k], 1);
-      if (s && s.items) {
-        for (var i = 0; i < s.items.length; i++) {
-          var it = s.items[i];
-          if (!seen[it.id]) {
-            seen[it.id] = 1;
-            items.push(it);
-          }
-        }
-      }
+      addItems((s && s.items) ? s.items : []);
       if (items.length >= 30) break;
     }
   }
 
+  var rawCount = (search && search.items) ? search.items.length : 0;
+  var more = !!(search && search.hasMore) || rawCount >= 10 || (page === 1 && items.length >= 10);
   var result = {
     items: items,
     currentPage: page,
-    totalPages: items.length >= 10 ? page + 1 : page
+    totalPages: more ? page + 1 : page
   };
   return cacheSet(key, result);
 }

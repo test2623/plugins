@@ -41,7 +41,7 @@
     },
     {
       "file": "plugins/movie/asupnimer.js",
-      "sha256": "a5258294a647be4da3a3a7639eaa00b2241095dd003a4e1d77e1163e55e63b01",
+      "sha256": "f2557745c51fcd67d77d11405de3413ed73a7d231f48e8335a3264aa2fa07129",
       "bytes": 24303,
       "publicCopyChanged": false
     },
@@ -227,8 +227,8 @@
     },
     {
       "file": "plugins/movie/pinedrama.js",
-      "sha256": "967330b87ba410fd509ddc1fdd8a3dfbbff3e1c127625b0295b390bb4ff5c61c",
-      "bytes": 32017,
+      "sha256": "30bf8c243510cfbba5e7b4198188f1c554dabf864c2292a39d015de06b15db0e",
+      "bytes": 33899,
       "publicCopyChanged": false
     },
     {
@@ -263,7 +263,7 @@
     },
     {
       "file": "plugins/movie/thieunhi.js",
-      "sha256": "5f480f591c1d673e12899e2a9c8982644725489141749661546f8b75e6dee654",
+      "sha256": "e00b46b32f334ea7b398a2d7891c67aa34f6a2e4152efb70ae220b13f445fdb4",
       "bytes": 75981,
       "publicCopyChanged": false
     },
