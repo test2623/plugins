@@ -77,7 +77,7 @@ function dxEmbedResult(url) {
             "User-Agent": DEXTER_UA,
             "Referer": DEXTER_BASE + "/",
             "Accept": "text/html,application/xhtml+xml,*/*",
-            "Custom-Js": dxSnifferJs()
+            "Sniffer": "1"
         },
         subtitles: []
     });
@@ -281,7 +281,7 @@ function getManifest() {
     var m = {
         id: "dexter",
         name: "Dexter",
-        version: "1.5.0",
+        version: "1.6.0",
         description: "Nguồn phim nước ngoài có chất lượng cao, 4K xem mượt. Phụ đề việt. (embed vidfast/cinesrc -> WebView+sniffer)",
         BASEURL: DEXTER_BASE,
         iconUrl: "https://vaxplugin.alokillgtv.workers.dev/img/icon2/dexter.png",
@@ -685,17 +685,22 @@ function dxResolveApi(pageUrl) {
 }
 
 function dxSourceCandidates(data) {
-    var out = [];
+    var out = [], embeds = [], anipm = [], preferVid = false;
     if (!data || !data.sources) return out;
     for (var i = 0; i < data.sources.length; i++) {
         var s = data.sources[i] || {};
+        if (s.anipm || /ani\.pm/i.test(s.url || "")) preferVid = true;
         if (s.kind === "hls" && s.url) out.push(s);
     }
     for (var j = 0; j < data.sources.length; j++) {
         var e = data.sources[j] || {};
-        if (e.kind === "embed" && e.url) out.push(e);
+        if (e.kind === "embed" && e.url) {
+            if (/ani\.pm/i.test(e.url)) anipm.push(e);
+            else embeds.push(e);
+        }
     }
-    return out;
+    if (preferVid) embeds.sort(function(a, b) { return (/vidfast/i.test(b.url) ? 1 : 0) - (/vidfast/i.test(a.url) ? 1 : 0); });
+    return out.concat(embeds, anipm);
 }
 
 function dxParseMaster(text, baseUrl) {
@@ -1103,18 +1108,6 @@ function parseDetailResponse(html, pageUrl, datasend) {
     if (wantSrc >= 0 || wantH) dxLog("PLAY", "chon src=" + wantSrc + " | " + wantH + "p");
     var candidates = dxSourceCandidates(data);
     // TV episode: API chỉ trả embed, HLS thật ở /api/s/{server}/tv/{id}/{season}/{episode}.
-    var _mk = String(mediaKey || "").match(/^tv\/(\d+)\/(\d+)\/(\d+)/);
-    if (_mk) {
-        var _servers = [20, 21, 22, 19, 18];
-        for (var _si = 0; _si < _servers.length; _si++) {
-            candidates.unshift({
-                kind: "hls",
-                label: "HLS TV s" + _servers[_si],
-                url: DEXTER_API + "/s/" + _servers[_si] + "/tv/" + _mk[1] + "/" + _mk[2] + "/" + _mk[3]
-            });
-        }
-        dxLog("SOURCE", "TV episode -> thu " + _servers.length + " HLS /api/s/N/tv/" + _mk[1] + "/" + _mk[2] + "/" + _mk[3]);
-    }
     var selected = null;
     var selectedIndex = -1;
     var masterUrl = "";

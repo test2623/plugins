@@ -93,7 +93,7 @@ function getManifest() {
         "id": "vlxxai",
         "name": "VLXX AI",
         "version": "1.2.5",
-        "baseUrl": BASEURL,
+        "baseUrl": BASEURL + "#login",
         "info": "Nguồn cần xác nhận Cloudflare. Bấm Đăng nhập để mở WebView và lấy cookie. #login",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/vlxxai.png",
         "isEnabled": true,

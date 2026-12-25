@@ -2,6 +2,20 @@
   "version": 1,
   "plugins": [
     {
+      "id": "4kav",
+      "name": "4KAV [MOVIE]",
+      "version": "1.2",
+      "type": "MOVIE",
+      "description": "Nguồn xem phim 4K của Trung Quốc.",
+      "author": "Alokillgtv",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/4kav.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/4kav.js"
+    },
+    {
       "id": "allshort",
       "name": "All Short [SHORT]",
       "version": "1.0.4",
@@ -12,20 +26,6 @@
       "type": "shortfilm",
       "description": "Phim ngắn đa nguồn từ All Short, Lưu ý nguồn này chỉ có ngôn ngữ tiếng anh. Bạn cần dùng tính năng dịch bằng giọng nói để hiểu rõ",
       "author": "alokillgtv",
-      "playerType": "exoplayer",
-      "isAdult": false
-    },
-    {
-      "id": "anidoki",
-      "name": "AniDoki [ANIME]",
-      "version": "1.0.5",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/anidoki.png",
-      "isVip": true,
-      "source": "movie",
-      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/anidoki.js",
-      "type": "ANIME",
-      "author": "alokillgtv",
-      "baseUrl": "https://anidoki.com",
       "playerType": "exoplayer",
       "isAdult": false
     },
@@ -98,6 +98,21 @@
       "isAdult": false
     },
     {
+      "id": "bilibili",
+      "name": "Bilibili [ANIME]",
+      "version": "1.17.3",
+      "type": "ANIME",
+      "description": "Nguồn xem phim bilibili kho tàng phim anime siêu lớn.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://bilibili.alokillgtv02.workers.dev/login",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/bilibili.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/bilibili.js"
+    },
+    {
       "id": "bilutv",
       "name": "Bilutv [MOVIE]",
       "version": "2.3",
@@ -136,6 +151,20 @@
       "author": "VAX",
       "playerType": "exoplayer",
       "isAdult": false
+    },
+    {
+      "id": "cityphim",
+      "name": "City Phim [MOVIE]",
+      "version": "1.1",
+      "type": "MOVIE",
+      "description": "Nguồn phim tổng hợp, có subtitle và phụ đề đầy đủ. Nhiều server dự phòng.",
+      "author": "Alokillgtv",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/cityphim.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/cityphim.js"
     },
     {
       "id": "clbpxVIP",
@@ -193,12 +222,16 @@
     },
     {
       "id": "dexter",
-      "name": "Dexter (MOVIE)",
-      "version": "1.5.0",
-      "iconUrl": "https://vx3plugin.alokillgtv.workers.dev/img/icon2/dexter.png?cache=true",
+      "name": "Dexter",
+      "version": "1.6.0",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/dexter.png",
       "isVip": true,
       "source": "movie",
-      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/dexter.js"
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/dexter.js",
+      "type": "MOVIE",
+      "description": "Nguồn phim nước ngoài có chất lượng cao, 4K xem mượt. Phụ đề việt. (embed vidfast/cinesrc -> WebView+sniffer)",
+      "playerType": "auto",
+      "isAdult": false
     },
     {
       "id": "dhmedia",
@@ -226,6 +259,20 @@
       "baseUrl": "https://www.dramabox.com/",
       "playerType": "exoplayer",
       "isAdult": false
+    },
+    {
+      "id": "film1",
+      "name": "Film 1",
+      "version": "1.0.7",
+      "type": "MOVIE",
+      "description": "Film 1, nguồn phim chất lượng có 4K.",
+      "author": "VAX",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/film1.png",
+      "playerType": "auto",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/film1.js"
     },
     {
       "id": "film4",
@@ -283,6 +330,36 @@
       "isAdult": false
     },
     {
+      "id": "freereels",
+      "name": "FreeReels [SHORT]",
+      "version": "1.0.2",
+      "type": "MOVIE",
+      "description": "Phim ngắn FreeReels",
+      "author": "alokillgtv",
+      "baseUrl": "https://free-reels.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/freereels.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/freereels.js"
+    },
+    {
+      "id": "guanguo",
+      "name": "觀果 [短劇]",
+      "version": "0.6.24",
+      "type": "shortfilm",
+      "description": "Kho phim ngắn Trung Quốc từ drama.9ddm.com.",
+      "author": "alokillgtv",
+      "baseUrl": "https://api.drama.9ddm.com",
+      "iconUrl": "https://vaxplugins.alokillgtv05.workers.dev/img/icon2/guanguo.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/guanguo.js"
+    },
+    {
       "id": "hdvnn",
       "name": "HDVNN [MOVIE]",
       "version": "3.1.0",
@@ -309,6 +386,20 @@
       "author": "Alokillgtv",
       "baseUrl": "https://hoathinh3d.si",
       "playerType": "exoplayer"
+    },
+    {
+      "id": "hhpanda",
+      "name": "HHPanda [ANIME]",
+      "version": "2.5",
+      "type": "ANIME",
+      "description": "Anime siêu hay.",
+      "author": "vax",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/hhpanda.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/hhpanda.js"
     },
     {
       "id": "hoathinh1",
@@ -348,6 +439,19 @@
       "author": "vax",
       "playerType": "exoplayer",
       "isAdult": false
+    },
+    {
+      "id": "iqiyi",
+      "name": "IQIYI",
+      "version": "1.0",
+      "type": "MOVIE",
+      "description": "Nguồn phim siêu xịn từ IQIYI.",
+      "author": "vax",
+      "iconUrl": "",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/iqiyi.js"
     },
     {
       "id": "kkphim",
@@ -483,6 +587,21 @@
       "playerType": "auto"
     },
     {
+      "id": "phimhdcs",
+      "name": "PhimHDCS",
+      "version": "1.4.1",
+      "type": "MOVIE",
+      "description": "Nguồn phim của youngbi.",
+      "author": "vax",
+      "baseUrl": "https://phimhdcss.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/phimhdcs.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/phimhdcs.js"
+    },
+    {
       "id": "phimlongtieng",
       "name": "Phim Lồng Tiếng [MOVIE]",
       "version": "3.4",
@@ -497,6 +616,36 @@
       "isAdult": false
     },
     {
+      "id": "phimnet",
+      "name": "Phimnet",
+      "version": "1.2.3",
+      "type": "MOVIE",
+      "description": "Xem phim lẻ, phim bộ Vietsub tại phimnet.online (Đăng nhập để mở khóa 1080p & Phim bộ)",
+      "author": "alokillgtv",
+      "baseUrl": "https://phimnet.online/vi/link#login",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/phimnet.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/phimnet.js"
+    },
+    {
+      "id": "phimngan",
+      "name": "Phim Ngắn [SHORT]",
+      "version": "3.0",
+      "type": "shortfilm",
+      "description": "Nguồn của Phim Ngắn.net",
+      "author": "Alokillgtv",
+      "baseUrl": "https://phimngan.net",
+      "iconUrl": "https://vaxplugin.alokillgtv02.workers.dev/img/icon2/phimngan.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/phimngan.js"
+    },
+    {
       "id": "pinedrama",
       "name": "PineDrama",
       "version": "1.0.3",
@@ -509,6 +658,20 @@
       "author": "alokillgtv",
       "playerType": "exoplayer",
       "isAdult": false
+    },
+    {
+      "id": "rophim",
+      "name": "RP 2.6.2 [MOVIE]",
+      "version": "2.6.2",
+      "type": "MOVIE",
+      "description": "Nguồn Rophim phục hồi lại.",
+      "author": "Alokillgtv",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/rophim.png",
+      "playerType": "embedtoexoplay",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/rophim.js"
     },
     {
       "id": "shortanywhere",
@@ -554,6 +717,20 @@
       "playerType": "exoplayer"
     },
     {
+      "id": "shorthot",
+      "name": "Short Hot [SHORT]",
+      "version": "1.0.2",
+      "type": "shortfilm",
+      "description": "Nguồn short tổng hợp.",
+      "author": "alokillgtv",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/shorthot.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/shorthot.js"
+    },
+    {
       "id": "shortmax",
       "name": "Shortmax [SHORT]",
       "version": "2.2",
@@ -579,6 +756,21 @@
       "baseUrl": "https://www.sieutamphim.fun",
       "playerType": "exoplayer",
       "isAdult": false
+    },
+    {
+      "id": "theshortfilmshow",
+      "name": "Theshortfilmshow [SHORT]",
+      "version": "1.4",
+      "type": "VIDEO",
+      "description": "Nguồn phim ngắn kinh phí thấp.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://theshortfilmshow.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/theshortfilmshow.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/theshortfilmshow.js"
     },
     {
       "id": "thieunhi",
@@ -636,6 +828,21 @@
       "playerType": "exoplayer"
     },
     {
+      "id": "vn2c",
+      "name": "VN2C [MOVIE]",
+      "version": "2.3",
+      "type": "MOVIE",
+      "description": "Nguồn VN2C nguồn có khá nhiều phim hay.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.vn2e.my",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/vn2c.png",
+      "playerType": "embedtoexoplay",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/vn2c.js"
+    },
+    {
       "id": "vsmov",
       "name": "Nguồn Vsmov",
       "version": "2.4",
@@ -648,6 +855,21 @@
       "author": "Alokillgtv",
       "baseUrl": "https://vsmov.com",
       "playerType": "exoplayer"
+    },
+    {
+      "id": "xem20",
+      "name": "Xem20 [MOVIE]",
+      "version": "1.2.2",
+      "type": "MOVIE",
+      "description": "Nguồn phim từ Fshare.",
+      "author": "vax",
+      "baseUrl": "https://xem20.net/login",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/xem20.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/xem20.js"
     },
     {
       "id": "yanhh3d",
@@ -677,19 +899,6 @@
       "isAdult": false
     },
     {
-      "id": "youtube",
-      "name": "YouTube",
-      "version": "6.2",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/youtube.png",
-      "isVip": true,
-      "source": "movie",
-      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/youtube.js",
-      "type": "VIDEO",
-      "author": "Alokillgtv",
-      "playerType": "auto",
-      "isAdult": false
-    },
-    {
       "id": "zophim",
       "name": "Zophim",
       "version": "1.3",
@@ -702,6 +911,36 @@
       "baseUrl": "https://api-zophim.blogspot.com",
       "playerType": "exoplayer",
       "isAdult": false
+    },
+    {
+      "id": "123av",
+      "name": "123AV [XXX]",
+      "version": "4.1.1",
+      "type": "VIDEO",
+      "description": "XXX dành để tu luyện.",
+      "author": "Huỳnh Nhật Huy",
+      "baseUrl": "https://123av.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/123av.png",
+      "playerType": "embedtoexoplay",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/123av.js"
+    },
+    {
+      "id": "18porn",
+      "name": "18porn [XXX]",
+      "version": "2.3",
+      "type": "VIDEO",
+      "description": "",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.18porn.sex",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/18porn.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/18porn.js"
     },
     {
       "id": "1porn",
@@ -719,6 +958,21 @@
       "playerType": "exoplayer"
     },
     {
+      "id": "4kporn",
+      "name": "Phim XXX 4K [XXX]",
+      "version": "2.3",
+      "type": "VIDEO",
+      "description": "XXX siêu nét.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.freepornvideos.xxx",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/4kporn.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/4kporn.js"
+    },
+    {
       "id": "91md",
       "name": "91md (CHINA) [XXX]",
       "version": "1.3",
@@ -732,17 +986,19 @@
       "baseUrl": "https://91md.me"
     },
     {
-      "id": "aosikazy",
-      "name": "aosikazy (CHINA) [XXX]",
-      "version": "1.3",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/aosikazy.png",
-      "isVip": true,
-      "source": "xfile",
-      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/aosikazy.js",
-      "isAdult": true,
+      "id": "ai2048",
+      "name": "2048AI [XXX]",
+      "version": "1.0.6",
       "type": "VIDEO",
-      "author": "",
-      "baseUrl": "https://aosikazy.com"
+      "description": "Short XXX của mấy pháp sư trung hoa.",
+      "author": "alokillgtv",
+      "baseUrl": "https://2048ai.vip",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/ai2048.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/ai2048.js"
     },
     {
       "id": "apilj",
@@ -758,19 +1014,6 @@
       "baseUrl": "https://apilj.com"
     },
     {
-      "id": "apilsbzy1",
-      "name": "Apilsbzy1 (XXX)",
-      "version": "1.3",
-      "iconUrl": "https://vx3plugin.alokillgtv.workers.dev/img/icon2/apilsbzy1.png?cache=true",
-      "isVip": true,
-      "source": "xfile",
-      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/apilsbzy1.js",
-      "isAdult": true,
-      "type": "VIDEO",
-      "author": "",
-      "baseUrl": "https://apilsbzy1.com"
-    },
-    {
       "id": "apiyutu",
       "name": "Apiyutu (XXX)",
       "version": "1.3",
@@ -782,6 +1025,35 @@
       "type": "VIDEO",
       "author": "",
       "baseUrl": "https://apiyutu.com"
+    },
+    {
+      "id": "bemyhole",
+      "name": "Bemyhole XXX [XXX]",
+      "version": "2.3",
+      "type": "VIDEO",
+      "description": "XXX Độc Lạ.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.bemyhole.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/bemyhole.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/bemyhole.js"
+    },
+    {
+      "id": "chaoliu",
+      "name": "Chaoliu AV [XXX]",
+      "version": "0.7.1",
+      "type": "VIDEO",
+      "description": "Nguồn JAV Trung Quốc, nhiều thể loại và server.",
+      "author": "alokillgtv",
+      "iconUrl": "https://vaxplugins.alokillgtv05.workers.dev/img/icon2/chaoliu.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/chaoliu.js"
     },
     {
       "id": "chinesporn",
@@ -813,17 +1085,34 @@
       "playerType": "exoplayer"
     },
     {
-      "id": "fhapi9",
-      "name": "Fhapi9 (XXX)",
-      "version": "1.3",
-      "iconUrl": "https://vx3plugin.alokillgtv.workers.dev/img/icon2/fhapi9.png?cache=true",
-      "isVip": true,
-      "source": "xfile",
-      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/fhapi9.js",
-      "isAdult": true,
+      "id": "exporntoons",
+      "name": "ExPornToons [XXX]",
+      "version": "1.1",
       "type": "VIDEO",
-      "author": "",
-      "baseUrl": "https://fhapi9.com"
+      "description": "Nguồn xem XXX hay.",
+      "author": "alokillgtv",
+      "baseUrl": "https://exporntoons.net",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/exporntoons.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/exporntoons.js"
+    },
+    {
+      "id": "fanxxx",
+      "name": "Fanxxx [XXX]",
+      "version": "2.3",
+      "type": "VIDEO",
+      "description": "Nguồn XXX AI của Trung Quốc.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://fanxxx.org",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/fanxxx.png",
+      "playerType": "embedtoexoplay",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/fanxxx.js"
     },
     {
       "id": "getav",
@@ -854,6 +1143,21 @@
       "playerType": "exoplayer"
     },
     {
+      "id": "haysex",
+      "name": "HaySex [XXX]",
+      "version": "2.2",
+      "type": "VIDEO",
+      "description": "XXX Hay",
+      "author": "Alokillgtv",
+      "baseUrl": "https://phimsexsuong3x.net",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/haysex.png",
+      "playerType": "embed",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/haysex.js"
+    },
+    {
       "id": "hentaihaven",
       "name": "HentaiHaven (XXX)",
       "version": "1.3.3",
@@ -882,6 +1186,21 @@
       "baseUrl": "https://hentaiz1.com",
       "author": "Alokillgtv",
       "playerType": "exoplayer"
+    },
+    {
+      "id": "heovl",
+      "name": "Heovl [XXX]",
+      "version": "2.4",
+      "type": "VIDEO",
+      "description": "XXX Hay",
+      "author": "Alokillgtv",
+      "baseUrl": "https://heovl.im",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/heovl.png",
+      "playerType": "embedtoexoplay",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/heovl.js"
     },
     {
       "id": "huangdou",
@@ -924,6 +1243,36 @@
       "author": "alokillgtv",
       "baseUrl": "https://huangguo.video",
       "playerType": "exoplayer"
+    },
+    {
+      "id": "javhd",
+      "name": "JavHD",
+      "version": "1.0.7",
+      "type": "VIDEO",
+      "description": "XXX dành để tu luyện.",
+      "author": "vax",
+      "baseUrl": "https://javhdz.today",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/javhd.png",
+      "playerType": "embedtoexoplay",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/javhd.js"
+    },
+    {
+      "id": "javml",
+      "name": "JavML [XXX]",
+      "version": "1.0.0",
+      "type": "vIDEO",
+      "description": "Kho JAV siêu xịn, siêu nét.",
+      "author": "alokillgtv",
+      "baseUrl": "https://javml.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/javml.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/javml.js"
     },
     {
       "id": "javmove",
@@ -997,6 +1346,35 @@
       "playerType": "auto"
     },
     {
+      "id": "krx18",
+      "name": "Phim 18+ Hàn [XXX]",
+      "version": "2.9",
+      "type": "VIDEO",
+      "description": "",
+      "author": "Alokillgtv",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/krx18.png",
+      "playerType": "auto",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/krx18.js"
+    },
+    {
+      "id": "letsporn",
+      "name": "Lets Porn [XXX]",
+      "version": "2.4",
+      "type": "VIDEO",
+      "description": "XXX dành để tu luyện.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://letsporn.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/letsporn.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/letsporn.js"
+    },
+    {
       "id": "live18",
       "name": "LIVE 18+",
       "version": "1.4",
@@ -1010,17 +1388,19 @@
       "playerType": "auto"
     },
     {
-      "id": "madouse",
-      "name": "Madouse (XXX)",
-      "version": "1.3",
-      "iconUrl": "https://vx3plugin.alokillgtv.workers.dev/img/icon2/madouse.png?cache=true",
-      "isVip": true,
-      "source": "xfile",
-      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/madouse.js",
+      "id": "lovecutes",
+      "name": "LoveCutes [XXX]",
+      "version": "2.1.6",
+      "type": "MOVIE",
+      "description": "Album gái xinh cosplay và phim hậu trường.",
+      "author": "VAX",
+      "baseUrl": "https://www.lovecutes.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/lovecutes.png",
+      "playerType": "auto",
+      "isVip": false,
       "isAdult": true,
-      "type": "VIDEO",
-      "author": "",
-      "baseUrl": "http://www.madouse.la"
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/lovecutes.js"
     },
     {
       "id": "missav",
@@ -1037,17 +1417,124 @@
       "playerType": "exoplayer"
     },
     {
-      "id": "naixxzy",
-      "name": "Naixxzy (XXX)",
-      "version": "1.3",
-      "iconUrl": "https://vx3plugin.alokillgtv.workers.dev/img/icon2/naixxzy.png?cache=true",
-      "isVip": true,
-      "source": "xfile",
-      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/naixxzy.js",
-      "isAdult": true,
+      "id": "niacg",
+      "name": "NiaCG [XXX]",
+      "version": "1.0.0",
       "type": "VIDEO",
-      "author": "",
-      "baseUrl": "https://Naixxzy.com"
+      "description": "Hentai của mấy anh pháp sư trung hoa.",
+      "author": "alokillgtv",
+      "baseUrl": "https://www.niacg.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/niacg.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/niacg.js"
+    },
+    {
+      "id": "onex",
+      "name": "ONEX",
+      "version": "1.1.2",
+      "type": "VIDEO",
+      "description": "ONEX Nguồn XXX của anh bạn trung quốc.",
+      "author": "alokillgtv",
+      "baseUrl": "https://one.app",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/onex.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/onex.js"
+    },
+    {
+      "id": "phimsexai",
+      "name": "Phim Sex AI",
+      "version": "6.5.5",
+      "type": "MOVIE",
+      "description": "Nguồn phim sex được tạo bằng AI.",
+      "author": "vax",
+      "baseUrl": "https://phimsexai.shop",
+      "iconUrl": "https://phimsexai.shop/wp-content/uploads/cropped-icon-192x192.jpg",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/phimsexai.js"
+    },
+    {
+      "id": "popkontv",
+      "name": "PopkonTV [XXX]",
+      "version": "1.0.2",
+      "type": "VIDEO",
+      "description": "Phim XXX dạng short như tiktok.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.popkontv.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/popkontv.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/popkontv.js"
+    },
+    {
+      "id": "porn00",
+      "name": "Porn00 [XXX]",
+      "version": "2.6.2",
+      "type": "VIDEO",
+      "description": "XXX dành để tu luyện.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.porn00.tv",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/porn00.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/porn00.js"
+    },
+    {
+      "id": "porna91shorts",
+      "name": "91Porna Shorts [XXX]",
+      "version": "1.2.1",
+      "type": "VIDEO",
+      "description": "Nguồn short XXX của anh bạn TRUNG.",
+      "author": "VAX",
+      "baseUrl": "https://91porna.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/porna91shorts.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/porna91shorts.js"
+    },
+    {
+      "id": "redgifs",
+      "name": "RedGifs [XXX]",
+      "version": "1.0.2",
+      "type": "VIDEO",
+      "description": "Phim XXX dạng short như tiktok.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.redgifs.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/redgifs.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/redgifs.js"
+    },
+    {
+      "id": "sexdep",
+      "name": "sexdep [XXX]",
+      "version": "2.4",
+      "type": "VIDEO",
+      "description": "XXX Hay",
+      "author": "Alokillgtv",
+      "baseUrl": "https://sexdeplon.net",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/sexdep.png",
+      "playerType": "embedtoexoplay",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/sexdep.js"
     },
     {
       "id": "sexmup",
@@ -1063,6 +1550,21 @@
       "author": "Alokillgtv",
       "baseUrl": "https://sexmupxinh.cc",
       "playerType": "exoplayer"
+    },
+    {
+      "id": "sextop1",
+      "name": "Sextop1",
+      "version": "1.2.5",
+      "type": "VIDEO",
+      "description": "XXX dành để tu luyện.",
+      "author": "vax",
+      "baseUrl": "https://vnsextop1.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/sextop1.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/sextop1.js"
     },
     {
       "id": "sextop2",
@@ -1121,17 +1623,49 @@
       "baseUrl": ""
     },
     {
-      "id": "slapibf",
-      "name": "Slapibf (CHINA) [XXX]",
-      "version": "1.3",
-      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/slapibf.png",
-      "isVip": true,
-      "source": "xfile",
-      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/slapibf.js",
+      "id": "soopvideo",
+      "name": "SOOP Videos [XXX]",
+      "version": "1.0.2",
+      "type": "VIDEO",
+      "description": "Phim XXX dạng short như tiktok.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://vod.sooplive.co.kr",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/soopvideo.png",
+      "playerType": "exoplayer",
+      "isVip": false,
       "isAdult": true,
-      "type": "MOVIE",
-      "author": "",
-      "baseUrl": "https://slapibf.com"
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/soopvideo.js"
+    },
+    {
+      "id": "superporn",
+      "name": "SuperPorn [XXX]",
+      "version": "3.6.11",
+      "type": "VIDEO",
+      "description": "XXX Hay",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.superporn.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/superporn.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/superporn.js"
+    },
+    {
+      "id": "supjav",
+      "name": "supjav",
+      "version": "1.1.6",
+      "type": "VIDEO",
+      "description": "Nguồn XXX JAV siêu chất lượng",
+      "author": "alokillgtv",
+      "baseUrl": "https://supjav.blog",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/supjav.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/supjav.js"
     },
     {
       "id": "taiav",
@@ -1162,6 +1696,65 @@
       "playerType": "exoplayer"
     },
     {
+      "id": "trannymovs",
+      "name": "Trannymovs [XXX]",
+      "version": "2.2",
+      "type": "VIDEO",
+      "description": "XXX dành cho người có sở thích đặc biệt",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.trannymovs.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/trannymovs.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/trannymovs.js"
+    },
+    {
+      "id": "trannyone",
+      "name": "Tranny One [XXX]",
+      "version": "2.4.7",
+      "type": "VIDEO",
+      "description": "XXX dành cho người có sở thích đặc biệt",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.tranny.one",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/trannyone.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/trannyone.js"
+    },
+    {
+      "id": "viet69",
+      "name": "Viet69 [XXX]",
+      "version": "2.4.3",
+      "type": "VIDEO",
+      "description": "XXX Hay",
+      "author": "Alokillgtv",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/viet69.png",
+      "playerType": "auto",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/viet69.js"
+    },
+    {
+      "id": "vlxx",
+      "name": "VLXX",
+      "version": "1.0.9",
+      "type": "VIDEO",
+      "description": "XXX dành để tu luyện. Xem ít thôi.",
+      "author": "vax",
+      "baseUrl": "https://vlxx.net",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/vlxx.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/vlxx.js"
+    },
+    {
       "id": "vlxxai",
       "name": "VLXX AI",
       "version": "1.2.5",
@@ -1172,7 +1765,7 @@
       "isAdult": true,
       "type": "MOVIE",
       "author": "alokillgtv",
-      "baseUrl": "https://vlxxai.com",
+      "baseUrl": "https://vlxxai.com#login",
       "playerType": "exoplayer"
     },
     {
@@ -1190,6 +1783,20 @@
       "playerType": "exoplayer"
     },
     {
+      "id": "whoreshub",
+      "name": "XXX Whoreshub 4K [XXX]",
+      "version": "2.3",
+      "type": "VIDEO",
+      "description": "XXX 4K",
+      "author": "Alokillgtv",
+      "baseUrl": "https://www.whoreshub.com",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/whoreshub.png",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/whoreshub.js"
+    },
+    {
       "id": "xsexsub",
       "name": "Phim XXX Vietsub [XXX]",
       "version": "2.3",
@@ -1202,6 +1809,20 @@
       "author": "Alokillgtv",
       "baseUrl": "https://xsexsub.shop",
       "playerType": "embed"
+    },
+    {
+      "id": "xvnnet",
+      "name": "Xvnnet [XXX]",
+      "version": "2.2",
+      "type": "VIDEO",
+      "description": "Nguồn xem XXX to nhất VN.",
+      "author": "Alokillgtv",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/xvnnet.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": true,
+      "source": "xfile",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/xfile/xvnnet.js"
     }
   ]
 }
