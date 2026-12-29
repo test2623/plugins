@@ -263,7 +263,7 @@
     {
       "id": "film1",
       "name": "Film 1",
-      "version": "1.0.7",
+      "version": "1.0.9",
       "type": "MOVIE",
       "description": "Film 1, nguồn phim chất lượng có 4K.",
       "author": "VAX",
@@ -523,7 +523,7 @@
     {
       "id": "nguoncnew",
       "name": "Phim NguonC VIP",
-      "version": "3.4",
+      "version": "3.5.2",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/nguoncnew.png",
       "isVip": false,
       "source": "movie",

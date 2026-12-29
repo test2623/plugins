@@ -1480,6 +1480,7 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
             var vsmovCandidate = null;
             var tiktokCandidate = null;
             var hdcCandidate = null;
+            var streamcCandidate = null;
             var directCandidate = null;
             var otherCandidate = null;
 
@@ -1499,8 +1500,8 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
                     log('PHIMHDCS_DEBUG server [' + k + ']: ' + candidateUrl);
 
                     if (candidateUrl.indexOf("streamc.xyz") !== -1) {
-                        // Bỏ hoàn toàn nguồn StreamC (NguonC)
-                        continue;
+                        // StreamC/NguonC: để decoder dùng chung (decoders/nguonc.js) giải mã.
+                        if (!streamcCandidate) streamcCandidate = { id: k, url: candidateUrl };
                     } else if (candidateUrl.indexOf("streamvsmov") !== -1 || candidateUrl.indexOf("vsmov.com") !== -1) {
                         if (!vsmovCandidate) vsmovCandidate = { id: k, url: candidateUrl };
                     } else if (candidateUrl.indexOf("tiktok") !== -1 || candidateUrl.indexOf("tk.") !== -1) {
@@ -1555,6 +1556,19 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
             var sharedSubtitles = [];
             var tkInfo = null;
             if (requested === "server:tiktok" && tiktokCandidate) {
+                // TikTok direct HLS hay trả playlist ad/shop hoặc token play_guard hết hạn khi tua.
+                // Ưu tiên VSmov (cùng phim, 1080p, seek ổn định) và chỉ lấy phụ đề từ TikTok.
+                if (vsmovCandidate) {
+                    var vsTk = _phcsResolveVsmovDirect(vsmovCandidate.url);
+                    if (vsTk && vsTk.url) {
+                        var tkSubsForVs = _phcsResolveTikTokInfo(tiktokCandidate.url, pageUrl);
+                        if (tkSubsForVs && tkSubsForVs.subtitles) {
+                            vsTk.subtitles = _phcsMergeSubtitles(vsTk.subtitles, tkSubsForVs.subtitles);
+                        }
+                        log("PHIMHDCS_DEBUG TikTok mode -> VSmov stream fallback (seek-safe), subtitles=" + (vsTk.subtitles ? vsTk.subtitles.length : 0));
+                        return JSON.stringify(vsTk);
+                    }
+                }
                 var tkDirect = _phcsResolveTikTokDirect(tiktokCandidate.url, pageUrl);
                 if (tkDirect && tkDirect.url) {
                     log("PHIMHDCS_DEBUG TikTok mode -> resolved direct HLS manifest for ExoPlayer");
@@ -1626,6 +1640,16 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
                 }
             }
 
+            // HDC không có/chỉ có phụ đề: VSmov là nguồn HLS ổn định hơn TikTok (không playback_window).
+            if (vsmovCandidate) {
+                var vsMain = _phcsResolveVsmovDirect(vsmovCandidate.url);
+                if (vsMain && vsMain.url) {
+                    vsMain.subtitles = _phcsMergeSubtitles(vsMain.subtitles, sharedSubtitles);
+                    log("PHIMHDCS_DEBUG VSmov fallback after HDC, subtitles=" + (vsMain.subtitles ? vsMain.subtitles.length : 0));
+                    return JSON.stringify(vsMain);
+                }
+            }
+
             // Nếu HDC không có hoặc chỉ có phụ đề: Ưu tiên bóc trực tiếp HLS manifest từ server chính TikTok
             var triedTikTok = false;
             if (tiktokCandidate) {
@@ -1658,6 +1682,31 @@ function parseDetailResponse(htmlContent, pageUrl, datasend) {
                     headers: {
                         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
                         "Referer": "https://abysscdn.com/"
+                    },
+                    subtitles: sharedSubtitles
+                });
+            }
+
+            // Trước KVP, thử lại VSmov nếu chưa dùng (một số server:hdc/tiktok chỉ có VSmov).
+            if (vsmovCandidate) {
+                var vsLate = _phcsResolveVsmovDirect(vsmovCandidate.url);
+                if (vsLate && vsLate.url) {
+                    vsLate.subtitles = _phcsMergeSubtitles(vsLate.subtitles, sharedSubtitles);
+                    log("PHIMHDCS_DEBUG VSmov late fallback, subtitles=" + (vsLate.subtitles ? vsLate.subtitles.length : 0));
+                    return JSON.stringify(vsLate);
+                }
+            }
+
+            // Server chỉ còn StreamC/NguonC → trả URL embed cho decoder dùng chung xử lý.
+            if (streamcCandidate) {
+                log("PHIMHDCS_DEBUG fallback StreamC decoder: " + streamcCandidate.url);
+                return JSON.stringify({
+                    url: streamcCandidate.url,
+                    isEmbed: true,
+                    mimeType: "text/html",
+                    headers: {
+                        "User-Agent": PHCS_DESKTOP_UA,
+                        "Referer": "https://phimhdcss.com/"
                     },
                     subtitles: sharedSubtitles
                 });

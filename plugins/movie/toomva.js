@@ -31,10 +31,10 @@ function getManifest() {
 // ===== MENU =====
 function getHomeSections() {
   return JSON.stringify([
+    { slug: "/phim-bo/c=13", title: "Phim Bộ", type: "Horizontal" },
     { slug: "/Video-Hai/c=30", title: "Video Hài", type: "Horizontal" },
     { slug: "/Giai-tri/c=57", title: "Giải Trí", type: "Horizontal" },
-    { slug: "/Hoat-hinh/c=4", title: "Hoạt Hình", type: "Horizontal" },
-    { slug: "/phim-bo/c=13", title: "Phim Bộ", type: "Grid" },
+    { slug: "/Hoat-hinh/c=4", title: "Hoạt Hình", type: "Horizontal" }
   ]);
 }
 

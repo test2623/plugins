@@ -11,8 +11,8 @@
     },
     {
       "file": "plugins/movie/allshort.js",
-      "sha256": "37f17907e1b6c3d7ce5e01798e81e60fcb32cf1fcb007b3f1b172ee9d341a1c4",
-      "bytes": 21614,
+      "sha256": "dd0da314c59a717367c5e00d46b3f9190ece1ca6714ac215dc916435ad5a61fc",
+      "bytes": 23391,
       "publicCopyChanged": false
     },
     {
@@ -119,7 +119,7 @@
     },
     {
       "file": "plugins/movie/film1.js",
-      "sha256": "6f66e2da85379fab48b9e32ae2df2ad1f5b4750004e1933cbfdf9f28b33ac898",
+      "sha256": "a80b8d25616f7f4bc675848d3646ce49c272bed4c39be6784c76656a020a670d",
       "bytes": 80054,
       "publicCopyChanged": false
     },
@@ -137,8 +137,8 @@
     },
     {
       "file": "plugins/movie/film5.js",
-      "sha256": "3f001090ddeba03077e68b4d416285cce245b733d661ee992a45a61345b118de",
-      "bytes": 51827,
+      "sha256": "e5c559440759da6aad0b08553fa07f9a6753285a7792162d7f1436da53309344",
+      "bytes": 52762,
       "publicCopyChanged": false
     },
     {
@@ -173,8 +173,8 @@
     },
     {
       "file": "plugins/movie/hhpanda.js",
-      "sha256": "529c53adf405ffcf0f5a9fb17749076ca55d7d05aebeebc570d412a838250859",
-      "bytes": 68374,
+      "sha256": "3b8ee260032631aa9b07fdaae210653a447ace3cdb85f7817dacd0efe6fcf0b2",
+      "bytes": 69455,
       "publicCopyChanged": false
     },
     {
@@ -191,8 +191,8 @@
     },
     {
       "file": "plugins/movie/hoathinh3.js",
-      "sha256": "23f8f79ba384b49d20fddc645e1a1bad62f8b778560acaf96ff64e19ccff6973",
-      "bytes": 51539,
+      "sha256": "1cb05ecdecdf18b0049cca70bdafbbefe6d9fa69fb15fad53eb13ab60c45c816",
+      "bytes": 52474,
       "publicCopyChanged": false
     },
     {
@@ -233,8 +233,8 @@
     },
     {
       "file": "plugins/movie/nguoncnew.js",
-      "sha256": "cf1fa4ada4779b30df5b798828b515663392c15ce706c9563435bc32e0d7fb39",
-      "bytes": 26039,
+      "sha256": "ed5f189fbe80ba040aa3871916aac90d86fcbf5c3ba180aa8cf4f60a7ae3fbff",
+      "bytes": 29310,
       "publicCopyChanged": false
     },
     {
@@ -263,8 +263,8 @@
     },
     {
       "file": "plugins/movie/phimhdcs.js",
-      "sha256": "b66f014b7ea9e4e9973c8241917f4ce1bc956f2dc018f1df49e2607951006a26",
-      "bytes": 92520,
+      "sha256": "1693f9412b2f77ee933e714529c1b4ea754dad4a2ba4312ab3bf0bddbbd76c3a",
+      "bytes": 95382,
       "publicCopyChanged": false
     },
     {
@@ -293,14 +293,14 @@
     },
     {
       "file": "plugins/movie/rophim.js",
-      "sha256": "6c298b2097fb083bab703fb7c9b2a36d74f6012a9b17d6eefb1056b299ee1b61",
-      "bytes": 76730,
+      "sha256": "1bdd9c0ca0f24930f4fc2069a0678a18009ba1d30e94eb6f3fb4fc97b8d73b01",
+      "bytes": 77939,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/movie/shortanywhere.js",
-      "sha256": "bea0012de90ec59a2714a79a205ef90b4a96421a8164dfcc190335d214811c41",
-      "bytes": 18450,
+      "sha256": "7337380e5d489038fbee9ace8ed887667f0f0743c7a708bec212cae211144cef",
+      "bytes": 18861,
       "publicCopyChanged": false
     },
     {
@@ -347,8 +347,8 @@
     },
     {
       "file": "plugins/movie/toomva.js",
-      "sha256": "39d42d354e2ba7ac8335b27f0de5c04499f5c48079429cd2ae9c3400cc8057f8",
-      "bytes": 26477,
+      "sha256": "ebf4f3b9834a1e2f6d5af11c7912a440abf48b4903d60f83804140de7a99590a",
+      "bytes": 26482,
       "publicCopyChanged": false
     },
     {

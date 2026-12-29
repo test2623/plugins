@@ -412,6 +412,18 @@ function normalizeSubtitles(value) {
   }).filter(Boolean);
 }
 
+function getStreamLink(episodeId, datasend) {
+  try {
+    var path = getApiPath(episodeId || datasend || "");
+    var raw = httpGetAnyShort(path);
+    if (!raw) return JSON.stringify({ url: "", isEmbed: false });
+    return parseDetailResponse(raw, episodeId, datasend);
+  } catch (e) {
+    logAnyShort("getStreamLink error: " + (e.message || e));
+    return JSON.stringify({ url: "", isEmbed: false });
+  }
+}
+
 function parseDetailResponse(raw, url, datasend) {
   try {
     var response = parseJson(raw, null);

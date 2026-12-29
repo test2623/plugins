@@ -428,30 +428,84 @@ function parseMovieDetail(raw, url) {
   }
 }
 
+function absoluteUrl(base, rel) {
+  rel = String(rel || "").trim();
+  if (!rel) return rel;
+  if (/^(https?:|data:|blob:)/i.test(rel)) return rel;
+  if (rel.indexOf("//") === 0) return "https:" + rel;
+  if (rel.charAt(0) === "/") {
+    var m = /^(https?:\/\/[^\/]+)/i.exec(String(base || ""));
+    return m ? m[1] + rel : rel;
+  }
+  if (rel.charAt(0) === "?") return String(base || "").split("?")[0] + rel;
+  var i = String(base || "").lastIndexOf("/");
+  return (i > String(base || "").indexOf("://") + 2 ? String(base).substring(0, i + 1) : base + "/") + rel;
+}
+
+function absoluteM3u8(text, base) {
+  var lines = String(text || "").split(/\r?\n/);
+  for (var i = 0; i < lines.length; i++) {
+    var t = lines[i].trim();
+    if (!t) continue;
+    if (t.charAt(0) !== "#") { lines[i] = absoluteUrl(base, t); continue; }
+    lines[i] = lines[i].replace(/URI="([^"]+)"/g, function(m, u) {
+      return 'URI="' + absoluteUrl(base, u) + '"';
+    });
+  }
+  return lines.join("\n");
+}
+
+function playJson(episodeId, datasend) {
+  var target = unwrap(episodeId || datasend || "");
+  var result = parseJson(httpGet(target) || "", {});
+  var subtitles = [];
+  var rawSubs = result.subtitles || [];
+  for (var i = 0; i < rawSubs.length; i++) {
+    var subtitle = rawSubs[i];
+    if (!subtitle || !subtitle.url) continue;
+    subtitles.push({
+      language: subtitle.lang || "en",
+      label: (subtitle.lang || "en").toUpperCase(),
+      url: subtitle.url
+    });
+  }
+  var streamUrl = String(result.url || "");
+  var headers = {
+    "User-Agent": UA,
+    "Origin": BASEURL,
+    "Referer": BASEURL + "/en/"
+  };
+  var m3u8 = "";
+  if (streamUrl && String(result.format || "").toLowerCase() === "hls") {
+    try {
+      var pl = httpGet(streamUrl);
+      if (pl && pl.indexOf("#EXTM3U") === 0) m3u8 = absoluteM3u8(pl, streamUrl);
+    } catch (plErr) { logAnyDrama("playlist error: " + plErr); }
+  }
+  logAnyDrama("play stream=" + !!streamUrl + " subtitles=" + subtitles.length + " m3u8=" + m3u8.length);
+  return JSON.stringify({
+    url: streamUrl,
+    mimeType: String(result.format || "mp4").toLowerCase() === "hls" ? "application/x-mpegURL" : "video/mp4",
+    isEmbed: false,
+    headers: headers,
+    m3u8Content: m3u8,
+    baseUrl: streamUrl,
+    subtitles: subtitles
+  });
+}
+
+function getStreamLink(episodeId, datasend) {
+  try { return playJson(episodeId, datasend); }
+  catch (e) {
+    logAnyDrama("getStreamLink[err]: " + e);
+    return JSON.stringify({ url: "", isEmbed: false, headers: {}, subtitles: [] });
+  }
+}
+
 function parseDetailResponse(raw, url) {
   try {
     var target = unwrap(url);
-    var result = parseJson(httpGet(target) || raw);
-    var subtitles = [];
-    var rawSubs = result.subtitles || [];
-    for (var i = 0; i < rawSubs.length; i++) {
-      var subtitle = rawSubs[i];
-      if (!subtitle || !subtitle.url) continue;
-      subtitles.push({
-        language: subtitle.lang || "en",
-        label: (subtitle.lang || "en").toUpperCase(),
-        url: subtitle.url
-      });
-    }
-    var streamUrl = String(result.url || "");
-    logAnyDrama("play stream=" + !!streamUrl + " subtitles=" + subtitles.length);
-    return JSON.stringify({
-      url: streamUrl,
-      mimeType: String(result.format || "mp4").toLowerCase() === "hls" ? "application/x-mpegURL" : "video/mp4",
-      isEmbed: false,
-      headers: {},
-      subtitles: subtitles
-    });
+    return playJson(target, "");
   } catch (e) {
     logAnyDrama("parseDetailResponse[err]: " + e);
     return JSON.stringify({ url: "", mimeType: "video/mp4", isEmbed: false, headers: {}, subtitles: [] });

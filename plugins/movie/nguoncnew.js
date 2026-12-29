@@ -63,7 +63,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "nguoncnew",
         "name": "Phim NguonC VIP",
-        "version": "3.4",
+        "version": "3.5.2",
         "baseUrl": "https://phim.nguonc.com",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/nguoncnew.png",
         "isEnabled": true,
@@ -380,6 +380,59 @@ function nguoncPostJson(api, payload, referer) {
     });
 }
 
+function nguoncHexToB64(hex) {
+    var h = String(hex || "").replace(/[^0-9a-f]/gi, "");
+    var raw = "";
+    for (var i = 0; i + 1 < h.length; i += 2) raw += String.fromCharCode(parseInt(h.substr(i, 2), 16));
+    // KHÔNG dùng btoa: bridge Android encode UTF-8 nên byte IV >=0x80 bị đổi.
+    // Tự base64 chuỗi byte nhị phân để IV AES-GCM luôn đúng.
+    var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    var out = "";
+    for (var j = 0; j < raw.length; j += 3) {
+        var b0 = raw.charCodeAt(j);
+        var b1 = j + 1 < raw.length ? raw.charCodeAt(j + 1) : NaN;
+        var b2 = j + 2 < raw.length ? raw.charCodeAt(j + 2) : NaN;
+        out += chars.charAt((b0 >> 2) & 63);
+        out += chars.charAt(((b0 & 3) << 4) | (isNaN(b1) ? 0 : ((b1 >> 4) & 15)));
+        if (isNaN(b1)) { out += "=="; break; }
+        out += chars.charAt(((b1 & 15) << 2) | (isNaN(b2) ? 0 : ((b2 >> 6) & 3)));
+        if (isNaN(b2)) { out += "="; break; }
+        out += chars.charAt(b2 & 63);
+    }
+    return out;
+}
+
+function nguoncBootstrapDecrypt(envelope, api) {
+    // Server streamc mới trả {format:"aesgcm-v1",iv,data}; key = SHA-256("stream-bootstrap-v1\n"+api)
+    if (!envelope || envelope.format !== "aesgcm-v1" || !envelope.iv || !envelope.data) return envelope;
+    if (typeof AppCrypto === "undefined" || typeof AppCrypto.sha256B64 !== "function" ||
+        typeof AppCrypto.aesGcmDecryptB64 !== "function") {
+        throw new Error("native_crypto_missing");
+    }
+    var aad = "stream-bootstrap-v1\n" + String(api || "");
+    var aadB64 = btoa(aad);
+    var keyB64 = AppCrypto.sha256B64(aadB64);
+    var ptB64 = AppCrypto.aesGcmDecryptB64(keyB64, nguoncHexToB64(envelope.iv), aadB64, envelope.data);
+    if (!ptB64) throw new Error("bootstrap decrypt fail");
+    return JSON.parse(atob(ptB64));
+}
+
+function nguoncDecryptPlaylist(text, videoHash) {
+    // streamc aesgcm-v2: HMAC-SHA256("stream-derive-v1", videoHash) → AES-GCM.
+    if (!text || text.indexOf("#ENC-AESGCM;") === -1) return text;
+    if (typeof AppCrypto === "undefined" || typeof AppCrypto.hmacSha256B64 !== "function" ||
+        typeof AppCrypto.aesGcmDecryptB64 !== "function") {
+        throw new Error("native_crypto_missing");
+    }
+    var lines = String(text).split(/\r?\n/);
+    var m = /^#ENC-AESGCM;iv=([a-fA-F0-9]{24})$/.exec(lines[1] || "");
+    if (!m || lines.length < 4) throw new Error("playlist envelope invalid");
+    var keyB64 = AppCrypto.hmacSha256B64(btoa("stream-derive-v1"), btoa(String(videoHash || "")));
+    var ptB64 = AppCrypto.aesGcmDecryptB64(keyB64, nguoncHexToB64(m[1]), "", lines[3]);
+    if (!ptB64) throw new Error("playlist decrypt fail");
+    return atob(ptB64);
+}
+
 function nguoncBootstrap(api, referer) {
     var frameOrigin = String(referer || NGUONC_REF).replace(/\/+$/, "");
     var res = nguoncPostJson(api, {
@@ -387,13 +440,13 @@ function nguoncBootstrap(api, referer) {
         referrer: referer || NGUONC_REF,
         frame_origins: [frameOrigin],
         request_grant: true,
-        playlist_format: "hls",
+        playlist_format: "aesgcm-v2",
         pretty_url: true,
         path_chunks: true,
-        bootstrap_format: "json"
+        bootstrap_format: "aesgcm-v1"
     }, referer);
     if (!res || res.status !== 200) throw new Error("bootstrap HTTP " + (res ? res.status : "?"));
-    return JSON.parse(res.body);
+    return nguoncBootstrapDecrypt(JSON.parse(res.body), api);
 }
 
 function nguoncAbsoluteUrl(base, rel) {
@@ -454,7 +507,7 @@ function nguoncResolve(embedUrl) {
         action: "issue",
         bootstrap: boot.bootstrap,
         turnstile_response: "",
-        playlist_format: "hls",
+        playlist_format: "aesgcm-v2",
         pretty_url: true,
         path_chunks: true,
         frame_origins: [frameOrigin]
@@ -465,18 +518,26 @@ function nguoncResolve(embedUrl) {
 
     var apiOrigin = nguoncOrigin(requestApi);
     var playlistOrigin = nguoncOrigin(issue.playlist) || apiOrigin;
+    var plHeaders = {
+        "Accept": "*/*",
+        "User-Agent": NGUONC_UA,
+        "Referer": NGUONC_REF,
+        "Origin": apiOrigin
+    };
+    // streamc 02F: playlist phải kèm proof/ticket của phiên issue (nếu thiếu → session_denied).
+    if (issue.s02d) {
+        if (issue.s02d.proof) plHeaders["X-Stream-Proof"] = String(issue.s02d.proof);
+        if (issue.s02d.ticket) plHeaders["X-Stream-Ticket"] = String(issue.s02d.ticket);
+    }
     var plRes = httpRequest(issue.playlist, {
         method: "GET",
-        headers: {
-            "Accept": "*/*",
-            "User-Agent": NGUONC_UA,
-            "Referer": NGUONC_REF,
-            "Origin": apiOrigin
-        }
+        headers: plHeaders
     });
     if (!plRes || plRes.status !== 200) throw new Error("playlist HTTP " + (plRes ? plRes.status : "?"));
     var m3u8 = String(plRes.body || "").replace(/^\uFEFF/, "").trim();
     if (m3u8.indexOf("#EXTM3U") !== 0) throw new Error("Playlist không hợp lệ");
+    m3u8 = nguoncDecryptPlaylist(m3u8, boot.video || issue.video || "");
+    if (m3u8.indexOf("#EXTM3U") !== 0) throw new Error("Playlist decrypt không hợp lệ");
     m3u8 = nguoncAbsolutizePlaylist(m3u8, issue.playlist);
 
     var result = {

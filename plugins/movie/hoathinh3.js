@@ -521,6 +521,15 @@ function getBlacklist() {
     // cache 5 phút
     if (_blacklist && (Date.now() - _blacklistTs) < 5 * 60 * 1000) return _blacklist;
     var map = {};
+    // Cache bền trên máy: worker lỗi/mạng yếu vẫn ẩn được các ID đã biết.
+    try {
+        var saved = localStorage.getItem("vax_blacklist_v1");
+        if (saved) {
+            var arr = JSON.parse(saved);
+            if (arr && arr.length) for (var si = 0; si < arr.length; si++) map[String(arr[si])] = true;
+        }
+    } catch (eLS) {}
+    var remoteCount = 0;
     try {
         var u = WORKER_URL.replace(/\/+$/, "") + "/blacklist";
         var res = httpRequest(u, { method: "GET", headers: { "Accept": "application/json", "X-VAX-YB": WORKER_KEY } });
@@ -528,13 +537,23 @@ function getBlacklist() {
         if (j && j.ok && j.ids) {
             for (var i = 0; i < j.ids.length; i++) {
                 var it = j.ids[i];
-                if (it && it.id) map[String(it.id)] = true;
+                if (it && it.id) { map[String(it.id)] = true; remoteCount++; }
             }
+            if (remoteCount > 0) {
+                try { localStorage.setItem("vax_blacklist_v1", JSON.stringify(Object.keys(map))); } catch (eSave) {}
+            }
+        } else {
+            log("blacklist remote rỗng/unauthorized: " + ((res && res.status) || "?"));
         }
     } catch (e) { log("getBlacklist err: " + e); }
-    _blacklist = map; _blacklistTs = Date.now();
-    log("blacklist loaded: " + Object.keys(map).length + " phim");
-    return map;
+    // Không cache kết quả rỗng: lần mở list sau sẽ thử lại worker ngay.
+    if (remoteCount > 0 || Object.keys(map).length > 0) {
+        _blacklist = map; _blacklistTs = Date.now();
+    } else {
+        _blacklist = map; _blacklistTs = 0;
+    }
+    log("blacklist loaded: " + Object.keys(map).length + " phim (remote=" + remoteCount + ")");
+    return _blacklist;
 }
 
 function isBlacklisted(id) {

@@ -404,8 +404,10 @@ function parseMovieDetail(html, url, datasend) {
         }
         var category = merge.join(", ");
         var duration = "";
-        var status = "";
-        var episode_current = "";
+        var status = String(item.status || "");
+        var episode_current = status.replace(/on going/i, "Đang Ra")
+            .replace(/released/i, "Hoàn Thành")
+            .replace(/upcoming/i, "Sắp Ra");
         var year = item.year || "";
         var quality = item.quality ? item.quality.toUpperCase() : "";
         var rating = item.rating || "";
@@ -496,6 +498,13 @@ function parseMovieDetail(html, url, datasend) {
             }
         }
 
+        if (/upcoming/i.test(status)) {
+            // Phim chưa chiếu: không tạo server/episode để tránh bấm vào rồi chờ sniff 45s.
+            servers = [];
+            episodes = [];
+            episode_current = "Sắp Ra";
+        }
+
         var $return = JSON.stringify({
             id: url || "",
             title: title || "",
@@ -538,6 +547,7 @@ function parseMovieDetail(html, url, datasend) {
 {
   var ROPHIM_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
   var ROPHIM_AES_KEY = "TriDuc-TuyetMat-KhongThePha-2026";
+  var ROPHIM_PDR_CACHE = {};
 
   // XOR một chuỗi hex với key ASCII lặp lại (đúng thuật toán decryptMaTran của rophim).
   function xorHexWithKey(hex, keyStr) {
@@ -857,8 +867,8 @@ function parseMovieDetail(html, url, datasend) {
       var data = null;
       try { data = JSON.parse(jsonStr); } catch (e1) { console.log("ROPHIM_PDR cfg json err: " + e1); }
       if (!data || !data.episode || !data.episode.link) {
-        console.log("ROPHIM_PDR no episode.link");
-        return JSON.stringify({ url: url, isEmbed: true, mimeType: "text/html", headers: {}, subtitles: [] });
+        console.log("ROPHIM_PDR no episode.link (upcoming/locked) -> fail fast");
+        return JSON.stringify({ url: "", isEmbed: false, mimeType: "", headers: {}, subtitles: [] });
       }
       var link = String(data.episode.link).replace(/\\\//g, "/");
       console.log("ROPHIM_PDR m3u8=" + link);
@@ -880,6 +890,24 @@ function parseMovieDetail(html, url, datasend) {
 
   function parseEmbedResponse(html, url) {
     return parseDetailResponse(html, url);
+  }
+
+  // JsPlugin gọi getStreamLink trước parseDetailResponse. Tự resolve ở đây để tránh
+  // native prefetch trang embed (không có Referer) làm chậm 8-10 giây.
+  function getStreamLink(episodeId, datasend) {
+    var url = String(episodeId || datasend || "");
+    if (!url) return JSON.stringify({ url: "", isEmbed: false, mimeType: "", headers: {}, subtitles: [] });
+    var hit = ROPHIM_PDR_CACHE[url];
+    if (hit && hit.exp > Date.now()) return hit.value;
+    var out = parseDetailResponse("", url);
+    try {
+      var o = JSON.parse(out || "{}");
+      if (o && o.url) {
+        var exp = Date.now() + 4 * 60 * 1000;
+        ROPHIM_PDR_CACHE[url] = { value: out, exp: exp };
+      }
+    } catch (e) {}
+    return out;
   }
  
 } // đóng block stream rophim

@@ -599,6 +599,26 @@ function checkRaw(scriptStr, returnFixed) {
   }
 }
 
+
+function sfWorkerResolve(sfurl, pageUrl) {
+    try {
+        var u = "https://vaxplugins.alokillgtv05.workers.dev/api/streamfree?embed=" + encodeURIComponent(sfurl) +
+            "&ref=" + encodeURIComponent(pageUrl || "https://hhpanda.st/");
+        var r = httpRequest(u, { method: "GET", headers: { "Accept": "application/json" }, timeout: 20000 });
+        var o = r && r.isSuccessful ? JSON.parse(r.body || "{}") : null;
+        if (!o || !o.ok || !o.m3u8) return "";
+        log("sfWorker OK len=" + o.m3u8.length + " url=" + (o.url || ""));
+        return JSON.stringify({
+            url: o.url || sfurl,
+            isEmbed: false,
+            mimeType: "application/x-mpegURL",
+            m3u8Content: o.m3u8,
+            headers: { "User-Agent": "Mozilla/5.0", "Referer": sfurl, "Origin": "https://streamfree.vip" },
+            subtitles: []
+        });
+    } catch (e) { log("sfWorker err " + e); return ""; }
+}
+
 function parseDetailResponse(html, pageUrl, datasend) {
     console.log("parseDetail:\n" + pageUrl)
     try {
@@ -710,7 +730,7 @@ function parseDetailResponse(html, pageUrl, datasend) {
                             var sfurl = sfm[1];
                             log("parseDetailResponse[streamfree-embed]: " + sfurl);
 
-                            // Giai ma truc tiep qua AppCrypto Native (nhanh va chuan xac nhat)
+                            // Native app resolver (ECDH/HKDF/AES-GCM); worker chỉ dự phòng.
                             var sfJson = "";
                             if (typeof AppCrypto !== 'undefined' && AppCrypto.resolveStreamfree) {
                                 sfJson = AppCrypto.resolveStreamfree(sfurl, pageUrl);
@@ -723,11 +743,16 @@ function parseDetailResponse(html, pageUrl, datasend) {
                                         url: session.m3u8Url,
                                         isEmbed: false,
                                         mimeType: "application/x-mpegURL",
-                                        headers: session.headers,
+                                        m3u8Content: session.m3u8Content || "",
+                                        headers: session.headers || {},
                                         subtitles: []
                                     });
                                 }
                             }
+
+                            // Dự phòng khi app cũ/chưa có native resolver mới.
+                            var sfWorker = sfWorkerResolve(sfurl, pageUrl);
+                            if (sfWorker) return sfWorker;
 
                             // Fallback: Tai embed HTML va build session
                             var resSf = httpRequest(sfurl, {
@@ -767,15 +792,12 @@ function parseDetailResponse(html, pageUrl, datasend) {
         var bypassJs = checkRaw(customJS($dataSv),true);
         console.log("parseDetailResponse[url]: \n" + framelink + "\ndataSv:\n" + JSON.stringify($dataSv));
         
+        // Không trả WebView: nếu Worker/native đều fail thì báo lỗi nguồn.
         var $return = JSON.stringify({
-            url: framelink,
+            url: "",
             isEmbed: false,
-            headers: {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                "Referer": pageUrl,
-                "Block-Ads": false,
-                "Custom-Js": bypassJs
-            },
+            mimeType: "",
+            headers: {},
             subtitles: []
         });
       return $return
