@@ -49,6 +49,19 @@ function notifyUser(msg) {
 
 var BLANK_VIDEO = "https://vaxplugin.alokillgtv.workers.dev/blankvd.mp4";
 
+function checkLogin() {
+  try {
+    var ok = _checkLoginState();
+    return JSON.stringify({
+      loggedIn: !!ok,
+      loginUrl: BASEURL + "/auth/google/start?next=%2Fvi%2F",
+      message: ok ? "" : "Chưa đăng nhập tài khoản riêng"
+    });
+  } catch (e) {
+    return JSON.stringify({ loggedIn: false, loginUrl: BASEURL + "/auth/google/start?next=%2Fvi%2F", message: String(e) });
+  }
+}
+
 function _getNativeCookie() {
     try {
         if (typeof getCookie === "function") {

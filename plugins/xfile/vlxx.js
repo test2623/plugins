@@ -141,7 +141,7 @@ function getUrlYears() { return ""; }
 
 function parseListResponse(html) {
     var items = [];
-    var blocks = html.split('class="video-item"');
+    var blocks = html.split(/class=["'](?:video-item|vcard)["'\s]/i);
 
     for (var i = 1; i < blocks.length; i++) {
         var block = blocks[i];

@@ -208,6 +208,19 @@ function _getNativeCookie() {
   return "";
 }
 
+function checkLogin() {
+  try {
+    var ck = _getNativeCookie();
+    return JSON.stringify({
+      loggedIn: !!ck,
+      loginUrl: BASE + "/login",
+      message: ck ? "" : "Chưa đăng nhập tài khoản riêng"
+    });
+  } catch (e) {
+    return JSON.stringify({ loggedIn: false, loginUrl: BASE + "/login", message: String(e) });
+  }
+}
+
 function _getEffectiveCookie() {
   // 1. Ưu tiên cookie cá nhân từ Native WebView (nếu đã đăng nhập)
   var nativeCk = _getNativeCookie();

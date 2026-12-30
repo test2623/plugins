@@ -656,6 +656,8 @@ function parseMovieDetail(html, pageUrl, datasend) {
     var out = {
         id: data.id ? String(data.id) : pageUrl,
         title: title,
+        originName: title,
+        tmdbId: data.id ? String(data.id) : "",
         posterUrl: poster,
         backdropUrl: backdrop,
         description: dxClean(data.overview || ""),

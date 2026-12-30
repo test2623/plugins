@@ -129,7 +129,7 @@
     {
       "id": "bluphim",
       "name": "Blu Phim [MOVIE]",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/bluphim.png",
       "isVip": true,
       "source": "movie",

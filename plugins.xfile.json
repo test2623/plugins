@@ -854,7 +854,7 @@
       "isAdult": true,
       "type": "MOVIE",
       "author": "alokillgtv",
-      "baseUrl": "https://vlxxai.com#login",
+      "baseUrl": "https://vlxxai.com/?login=1",
       "playerType": "exoplayer"
     },
     {

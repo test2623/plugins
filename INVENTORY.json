@@ -59,7 +59,7 @@
     },
     {
       "file": "plugins/movie/bluphim.js",
-      "sha256": "fe7ae89b7a2a7d7795de7ad527b3a62d7bfb59c943e8e1d05b7afcb5df4b770a",
+      "sha256": "7a4bfe2af37c42c5caa2767fa5f1013505028ad13a9877f2dcd6dce10bdf3e12",
       "bytes": 43457,
       "publicCopyChanged": false
     },
@@ -101,8 +101,8 @@
     },
     {
       "file": "plugins/movie/dexter.js",
-      "sha256": "1bddd0bef8a6b06a91c1e4ca47e9cb8fd314e1ff03b25b9954cc11517ed42f5d",
-      "bytes": 48640,
+      "sha256": "b489aa30b152e791b9484734164e9c30aec3d60600fe4100123b31a2ea8a699f",
+      "bytes": 48715,
       "publicCopyChanged": false
     },
     {
@@ -275,8 +275,8 @@
     },
     {
       "file": "plugins/movie/phimnet.js",
-      "sha256": "18d42bc19b475a195dd89d7fed4ddbcdd3c648d86d1b4e75e50dbf54c27f3bd7",
-      "bytes": 43528,
+      "sha256": "ca2a3ae78db8ed91f67d028c567a626b159eaa4456a4c42030f59e2d85dbbc47",
+      "bytes": 43927,
       "publicCopyChanged": false
     },
     {
@@ -377,8 +377,8 @@
     },
     {
       "file": "plugins/movie/xem20.js",
-      "sha256": "0bfd387a38e459f9e2c9ab15f32c36e1b3e7b9aa47e9d2a49f8f5e14b4b3c198",
-      "bytes": 23967,
+      "sha256": "2ea7b2f46cd47d3193e09c3daf70a6005c4dc5ba9b097dc5a766ed58eaa19c3d",
+      "bytes": 24308,
       "publicCopyChanged": false
     },
     {
@@ -743,14 +743,14 @@
     },
     {
       "file": "plugins/xfile/vlxx.js",
-      "sha256": "3fb9668066bff26cc7095dd9a95ffcb2cfebb035c0d86d674d1286893b0aa5e5",
-      "bytes": 21511,
+      "sha256": "9e95ac2015dfd97b95e43d3115c176a4d3df08cd4b8216c73d82f668d32a275b",
+      "bytes": 21530,
       "publicCopyChanged": false
     },
     {
       "file": "plugins/xfile/vlxxai.js",
-      "sha256": "ad41822a9e15ad2ccfa4c2c96b7914849c5e4475c6aae2f5242c07448a600a99",
-      "bytes": 34877,
+      "sha256": "847e55526171c55aef7c55083f34c419ec2e57cd5741ca31b8e3602a261cbba1",
+      "bytes": 36094,
       "publicCopyChanged": false
     },
     {

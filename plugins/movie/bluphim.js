@@ -7,7 +7,7 @@ function getManifest() {
     return JSON.stringify({
         "id": "bluphim",
         "name": "Blu Phim [MOVIE]",
-        "version": "1.0.3",
+        "version": "1.0.4",
         "info": "Xem phim trực tuyến chất lượng cao từ nguồn bluphim.",
         "BASEURL": BASEURL,
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/bluphim.png",

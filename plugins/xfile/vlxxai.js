@@ -77,9 +77,10 @@ var POPUP_HTML = `<div style="
 function _getEffectiveCookie() {
     try {
         if (typeof getCookie === "function") {
-            var ck = getCookie(BASEURL);
-            if (ck && typeof ck === "string" && ck.trim().length > 0) {
-                return ck.trim();
+            var urls = [BASEURL, BASEURL + "/", "https://www." + BASEURL.replace(/^https?:\/\//, "").replace(/\/.*$/, "") + "/"];
+            for (var i = 0; i < urls.length; i++) {
+                var ck = getCookie(urls[i]);
+                if (ck && typeof ck === "string" && ck.trim().length > 0) return ck.trim();
             }
         }
     } catch(e) {
@@ -93,7 +94,7 @@ function getManifest() {
         "id": "vlxxai",
         "name": "VLXX AI",
         "version": "1.2.5",
-        "baseUrl": BASEURL + "#login",
+        "baseUrl": BASEURL + "/?login=1",
         "info": "Nguồn cần xác nhận Cloudflare. Bấm Đăng nhập để mở WebView và lấy cookie. #login",
         "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/vlxxai.png",
         "isEnabled": true,
@@ -543,6 +544,32 @@ function parseMovieDetail(html, apiUrl) {
 // =============================================================================
 // STREAM RESOLUTION
 // =============================================================================
+
+function checkLogin() {
+  try {
+    var ck = _getEffectiveCookie();
+    if (!ck) return JSON.stringify({ loggedIn: false, loginUrl: BASEURL + "/?login=1", message: "Chưa có cookie đăng nhập" });
+    var html = _fetchHtml(BASEURL + "/", BASEURL + "/");
+    var ok = !!html && html.length > 1000 && html.indexOf("Just a moment...") === -1;
+    return JSON.stringify({
+      loggedIn: ok,
+      loginUrl: BASEURL + "/?login=1",
+      message: ok ? "" : "Cookie Cloudflare hết hạn hoặc chưa hợp lệ"
+    });
+  } catch (e) {
+    return JSON.stringify({ loggedIn: false, loginUrl: BASEURL + "/?login=1", message: String(e) });
+  }
+}
+
+function getStreamLink(episodeId, datasend) {
+    // Gọi thẳng luồng player, tránh fallback native phải fetch example.com.
+    try {
+        return parseDetailResponse("", String(episodeId || ""), datasend || "");
+    } catch (e) {
+        console.log("[VLXX AI] getStreamLink error: " + (e.message || e));
+        return JSON.stringify({ url: "", isEmbed: false, headers: {} });
+    }
+}
 
 function parseDetailResponse(html, fetchedUrl, datasend) {
     try {
