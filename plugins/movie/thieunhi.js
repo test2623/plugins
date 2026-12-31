@@ -34,8 +34,8 @@ var CT_IMG_BASE = "https://www.topcartoons.tv/wp-content/uploads/";
 var CT_VID_BASE = "https://ww.topcartoons.tv/video/";
 var CT_PREFIX = "cartoon:";        /* đánh dấu id thuộc topcartoon */
 var CT_SLUG = "kids-cartoons";     /* slug section Hoạt Hình */
-var YT_RESOLVER_URL = CT_CDN + "yt_resolver.js?v=3";
-var YT_RESOLVER_FALLBACK = CT_CDN_FALLBACK + "yt_resolver.js?v=3";
+var YT_RESOLVER_URL = CT_CDN + "yt_resolver.js?v=4";
+var YT_RESOLVER_FALLBACK = CT_CDN_FALLBACK + "yt_resolver.js?v=4";
 
 // Token đang dùng trong RAM (mỗi phiên). Không lưu bền — lấy lại từ Worker khi cần.
 var AUTH_TOKEN = "";
@@ -461,7 +461,7 @@ function getManifest() {
         return JSON.stringify({
             "id": "thieunhi",
             "name": "Thiếu Nhi [ANIME]",
-            "version": "1.4.5",
+            "version": "1.4.7",
             "author": "alokillgtv",
             "info": "Kho phim thiếu nhi: hoạt hình, ca nhạc, kể chuyện, học tiếng Anh cho bé. Server nhanh, mượt.",
             BASEURL: WEB,
@@ -1478,6 +1478,232 @@ function genUuid() {
     } catch (e) { return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === "x" ? r : (r & 3 | 8)).toString(16); }); }
 }
 
+function buildYoutubeSniffer(yId) {
+    return {
+        url: "https://m.youtube.com/watch?v=" + yId,
+        mimeType: "",
+        isEmbed: false,
+        sniffer: true,
+        backgroundWebView: true,
+        kind: "pot_sniffer",
+        headers: {
+            "User-Agent": "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+            "Sniffer": "true",
+            "Background-WebView": "true",
+            "Block-Ads": "false",
+            "Block-Redirects": "true",
+            "Auto-Click": "false",
+            "Custom-Js": buildYoutubeSnifferJs(yId)
+        }
+    };
+}
+
+function buildYoutubeSnifferJs(videoId, fallbackStream) {
+    var fbUrl = (fallbackStream && fallbackStream.url) ? String(fallbackStream.url) : "";
+    var fbHeaders = (fallbackStream && fallbackStream.headers) ? fallbackStream.headers : {};
+    return "(function(){" +
+        "if(window!==window.top)return;" +
+        "if(window.__vaxYtBoot)return;window.__vaxYtBoot=true;" +
+        "var VID=" + JSON.stringify(String(videoId || "")) + ";" +
+        "var FB_URL=" + JSON.stringify(fbUrl) + ";" +
+        "var FB_HDR=" + JSON.stringify(fbHeaders) + ";" +
+        "var t0=Date.now(),tReady=0;" +
+        "var sent=false,pot='',pendingPr=null,triggered=false;" +
+        "function logP(m){try{console.log('[VaxYtPot] '+m);}catch(e){}}" +
+        "logP('boot '+VID+' rs='+document.readyState);" +
+        "function getCfg(){try{var yc=window.ytcfg;if(!yc)return null;return yc.data_||(typeof yc.d==='function'?yc.d():null);}catch(e){return null;}}" +
+        "function cfgGet(cfg,k){try{if(cfg&&cfg[k]!=null)return cfg[k];if(window.ytcfg&&typeof window.ytcfg.get==='function')return window.ytcfg.get(k);}catch(e){}return '';}" +
+        "function pbFields(u8){" +
+            "var i=0,out=[];" +
+            "while(i<u8.length){" +
+                "var tag=0,sh=0;" +
+                "while(i<u8.length){var b=u8[i++];tag|=(b&127)<<sh;sh+=7;if(!(b&128))break;}" +
+                "var f=tag>>>3,w=tag&7;" +
+                "if(w===0){while(i<u8.length&&(u8[i++]&128));}" +
+                "else if(w===2){" +
+                    "var len=0,s=0;" +
+                    "while(i<u8.length){var b2=u8[i++];len|=(b2&127)<<s;s+=7;if(!(b2&128))break;}" +
+                    "if(i+len>u8.length)break;" +
+                    "out.push({f:f,buf:u8.subarray(i,i+len)});i+=len;" +
+                "}else if(w===1)i+=8;else if(w===5)i+=4;else break;" +
+            "}" +
+            "return out;" +
+        "}" +
+        "function toB64Url(u8){" +
+            "var s='';for(var i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i]);" +
+            "return btoa(s).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');" +
+        "}" +
+        "function scanSabrBody(body){" +
+            "try{" +
+                "if(!body||pot)return;" +
+                "var u8=body instanceof Uint8Array?body:(body instanceof ArrayBuffer?new Uint8Array(body):null);" +
+                "if(!u8&&ArrayBuffer.isView(body))u8=new Uint8Array(body.buffer,body.byteOffset,body.byteLength);" +
+                "if(!u8||u8.length<80)return;" +
+                "var top=pbFields(u8);" +
+                "for(var i=0;i<top.length;i++){" +
+                    "if(top[i].f===19){" +
+                        "var sub=pbFields(top[i].buf);" +
+                        "for(var j=0;j<sub.length;j++){" +
+                            "if(sub[j].f===2&&sub[j].buf.length>60){pot=toB64Url(sub[j].buf);logP('pot sabr len='+pot.length);return;}" +
+                        "}" +
+                    "}" +
+                "}" +
+            "}catch(e){}" +
+        "}" +
+        "function xmlEsc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');}" +
+        "function codecOf(m){var x=String(m||'').match(/codecs=\"([^\"]+)\"/i);return x?x[1]:'';}" +
+        "function rngOf(r){return(r&&r.start!=null&&r.end!=null)?(r.start+'-'+r.end):'';}" +
+        "function rankOf(m){m=String(m||'');if(/vp9\\.2|vp09\\.02/i.test(m))return 2;if(/vp9|vp09/i.test(m))return 0;if(/avc1/i.test(m))return 1;if(/mp4a/i.test(m))return 0;return 3;}" +
+        "function patchUrl(u,nVal,potVal){" +
+            "u=String(u||'');" +
+            "if(/[?&]n=/.test(u))u=u.replace(/([?&])n=[^&]+/,'$1n='+encodeURIComponent(nVal));" +
+            "else u+=(u.indexOf('?')>-1?'&':'?')+'n='+encodeURIComponent(nVal);" +
+            "if(/[?&]pot=/.test(u))u=u.replace(/([?&])pot=[^&]+/,'$1pot='+encodeURIComponent(potVal));" +
+            "else u+='&pot='+encodeURIComponent(potVal);" +
+            "return u;" +
+        "}" +
+        "function buildSet(mimeType,list,maxC,nVal,potVal){" +
+            "if(!list||!list.length)return '';" +
+            "var reps=[],seen={};" +
+            "for(var i=0;i<list.length&&reps.length<maxC;i++){" +
+                "var f=list[i];" +
+                "var vi=rngOf(f.initRange),vx=rngOf(f.indexRange);" +
+                "if(!vi||!vx)continue;" +
+                "var hk=String(f.height||0);" +
+                "if(seen[hk])continue;seen[hk]=true;" +
+                "var fps=f.fps?(' frameRate=\"'+xmlEsc(f.fps)+'\"'):'';" +
+                "var bw=parseInt(f.averageBitrate||f.bitrate,10)||0;" +
+                "reps.push('<Representation id=\"v_'+xmlEsc(f.itag||i)+'\" bandwidth=\"'+bw+'\" width=\"'+(f.width||0)+'\" height=\"'+(f.height||0)+'\"'+fps+' codecs=\"'+xmlEsc(codecOf(f.mimeType))+'\"><BaseURL>'+xmlEsc(patchUrl(f.url,nVal,potVal))+'</BaseURL><SegmentBase indexRange=\"'+vx+'\"><Initialization range=\"'+vi+'\"/></SegmentBase></Representation>');" +
+            "}" +
+            "return reps.length?('<AdaptationSet mimeType=\"'+xmlEsc(mimeType)+'\" segmentAlignment=\"true\" subsegmentAlignment=\"true\" startWithSAP=\"1\" subsegmentStartsWithSAP=\"1\">'+reps.join('')+'</AdaptationSet>'):'';" +
+        "}" +
+        "function stopWebVideos(){" +
+            "try{var vs=document.querySelectorAll('video,audio');for(var i=0;i<vs.length;i++){vs[i].muted=true;vs[i].volume=0;vs[i].pause();if(sent){vs[i].removeAttribute('src');try{vs[i].load();}catch(e2){}}}}catch(e){}" +
+        "}" +
+        "function sendPlay(url,hdr){" +
+            "if(sent)return;sent=true;stopWebVideos();" +
+            "try{if(window.SnifferBridge&&window.SnifferBridge.play)window.SnifferBridge.play(url,JSON.stringify(hdr||{}));}catch(e){}" +
+        "}" +
+        "function deliverDash(nVal,potVal){" +
+            "if(sent||!pendingPr)return;" +
+            "try{" +
+                "var sd=pendingPr.streamingData||{};var list=sd.adaptiveFormats||[];" +
+                "var mp4=[],webm=[],aud=[];" +
+                "for(var i=0;i<list.length;i++){" +
+                    "var f=list[i];if(!f||!f.url||!rngOf(f.initRange)||!rngOf(f.indexRange))continue;" +
+                    "var m=String(f.mimeType||'');" +
+                    "if(m.indexOf('video/mp4')===0)mp4.push(f);" +
+                    "else if(m.indexOf('video/webm')===0&&/vp9|vp09/i.test(m))webm.push(f);" +
+                    "else if(m.indexOf('audio/mp4')===0)aud.push(f);" +
+                "}" +
+                "if((!mp4.length&&!webm.length)||!aud.length)return;" +
+                "webm.sort(function(a,b){var ha=a.height||0,hb=b.height||0;if(hb!==ha)return hb-ha;var ra=rankOf(a.mimeType),rb=rankOf(b.mimeType);if(ra!==rb)return ra-rb;return(b.bitrate||0)-(a.bitrate||0);});" +
+                "var hasVp9High=webm.some(function(x){return(x.height||0)>=1440;});" +
+                "mp4.sort(function(a,b){" +
+                    "if(hasVp9High){var ra=rankOf(a.mimeType),rb=rankOf(b.mimeType);if(ra!==rb)return ra-rb;}" +
+                    "return(b.height||0)-(a.height||0)||(b.bitrate||0)-(a.bitrate||0);" +
+                "});" +
+                "aud.sort(function(a,b){var ra=rankOf(a.mimeType),rb=rankOf(b.mimeType);if(ra!==rb)return ra-rb;return(b.bitrate||0)-(a.bitrate||0);});" +
+                "var a=aud[0];var topV=webm[0]||mp4[0];" +
+                "var durMs=parseInt(topV.approxDurationMs,10)||parseInt(a.approxDurationMs,10)||0;" +
+                "if(!durMs)return;" +
+                "var durStr=(durMs/1000).toFixed(3);" +
+                "var wSet=buildSet('video/webm',webm,6,nVal,potVal);" +
+                "var mSet=buildSet('video/mp4',mp4,6,nVal,potVal);" +
+                "if(!wSet&&!mSet)return;" +
+                "var ai=rngOf(a.initRange),ax=rngOf(a.indexRange),abw=parseInt(a.averageBitrate||a.bitrate,10)||0;" +
+                "var asr=a.audioSampleRate||a.audioSamplingRate||'';" +
+                "var mpd='<?xml version=\"1.0\" encoding=\"UTF-8\"?><MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" type=\"static\" mediaPresentationDuration=\"PT'+durStr+'S\" minBufferTime=\"PT1.5S\" profiles=\"urn:mpeg:dash:profile:isoff-on-demand:2011\"><Period>'+wSet+mSet+'<AdaptationSet mimeType=\"audio/mp4\" segmentAlignment=\"true\" subsegmentAlignment=\"true\" startWithSAP=\"1\" subsegmentStartsWithSAP=\"1\"><Representation id=\"a_'+xmlEsc(a.itag||0)+'\" bandwidth=\"'+abw+'\" codecs=\"'+xmlEsc(codecOf(a.mimeType))+'\"'+(asr?(' audioSamplingRate=\"'+xmlEsc(asr)+'\"'):'')+'><BaseURL>'+xmlEsc(patchUrl(a.url,nVal,potVal))+'</BaseURL><SegmentBase indexRange=\"'+ax+'\"><Initialization range=\"'+ai+'\"/></SegmentBase></Representation></AdaptationSet></Period></MPD>';" +
+                "var b64=btoa(unescape(encodeURIComponent(mpd)));" +
+                "logP('dash ok top='+(topV.height||0)+'p webm='+webm.length+' mp4='+mp4.length);" +
+                "sendPlay('data:application/dash+xml;base64,'+b64+'#stream.mpd',{'User-Agent':navigator.userAgent,'Origin':'https://m.youtube.com','Referer':'https://m.youtube.com/'});" +
+            "}catch(e){logP('dash err '+e);}" +
+        "}" +
+        "function checkVideoplaybackUrl(url){" +
+            "if(!url||url.indexOf('googlevideo.com/videoplayback')===-1)return;" +
+            "var mp=url.match(/[?&]pot=([^&]+)/);" +
+            "if(mp&&!pot){pot=decodeURIComponent(mp[1]);logP('pot url len='+pot.length);}" +
+            "if(url.indexOf('sabr=')===-1&&pendingPr&&!sent){" +
+                "var mn=url.match(/[?&]n=([^&]+)/);" +
+                "if(mn&&mp){deliverDash(decodeURIComponent(mn[1]),decodeURIComponent(mp[1]));}" +
+            "}" +
+        "}" +
+        "var oFetch=window.fetch;" +
+        "window.fetch=function(input,init){" +
+            "try{" +
+                "var url=typeof input==='string'?input:(input&&input.url)||'';" +
+                "if(url.indexOf('googlevideo.com/videoplayback')>-1){" +
+                    "if(url.indexOf('sabr=')>-1){" +
+                        "if(init&&init.body)scanSabrBody(init.body);" +
+                        "else if(typeof Request!=='undefined'&&input instanceof Request)input.clone().arrayBuffer().then(scanSabrBody).catch(function(){});" +
+                    "}else{checkVideoplaybackUrl(url);}" +
+                "}" +
+            "}catch(e){}" +
+            "return oFetch.apply(this,arguments);" +
+        "};" +
+        "var oOpen=XMLHttpRequest.prototype.open,oSend=XMLHttpRequest.prototype.send;" +
+        "XMLHttpRequest.prototype.open=function(m,u){this.__vaxU=String(u||'');return oOpen.apply(this,arguments);};" +
+        "XMLHttpRequest.prototype.send=function(b){" +
+            "try{" +
+                "if(this.__vaxU&&this.__vaxU.indexOf('googlevideo.com/videoplayback')>-1){" +
+                    "if(this.__vaxU.indexOf('sabr=')>-1)scanSabrBody(b);" +
+                    "else checkVideoplaybackUrl(this.__vaxU);" +
+                "}" +
+            "}catch(e){}" +
+            "return oSend.apply(this,arguments);" +
+        "};" +
+        "var tm=setInterval(function(){" +
+            "if(sent){clearInterval(tm);return;}" +
+            "var mp=document.getElementById('movie_player')||document.querySelector('.html5-video-player');" +
+            "if(!tReady&&document.readyState==='complete'&&mp){tReady=Date.now();logP('ready complete');}" +
+            "try{var vs=document.querySelectorAll('video,audio');for(var i=0;i<vs.length;i++){vs[i].muted=true;vs[i].volume=0;if(vs[i].paused&&!triggered){try{vs[i].play().catch(function(){});}catch(e1){}}}}catch(e){}" +
+            "if(!pot&&!triggered&&mp&&(Date.now()-t0)>1500){" +
+                "try{if(mp.mute)mp.mute();if(mp.playVideo)mp.playVideo();var pb=document.querySelector('.ytp-large-play-button,.ytp-play-button,button[aria-label*=\"Play\"],button[aria-label*=\"Ph\"]');if(pb)pb.click();}catch(e){}" +
+            "}" +
+            "if(pot&&!triggered&&mp&&mp.loadVideoByPlayerVars){" +
+                "var cfg=getCfg();" +
+                "var apiKey=cfgGet(cfg,'INNERTUBE_API_KEY');" +
+                "if(apiKey){" +
+                    "triggered=true;" +
+                    "var ver=cfgGet(cfg,'INNERTUBE_CLIENT_VERSION')||'2.20261117.01.00';" +
+                    "var vd=cfgGet(cfg,'VISITOR_DATA')||'';" +
+                    "var sts=parseInt(cfgGet(cfg,'STS'),10)||20770;" +
+                    "logP('trigger player sts='+sts);" +
+                    "oFetch('/youtubei/v1/player?key='+apiKey+'&prettyPrint=false',{" +
+                        "method:'POST'," +
+                        "headers:{'Content-Type':'application/json','X-YouTube-Client-Name':'2','X-YouTube-Client-Version':ver,'X-Goog-Visitor-Id':vd}," +
+                        "body:JSON.stringify({context:{client:{clientName:'MWEB',clientVersion:ver,visitorData:vd,hl:'vi',gl:'VN'}},videoId:VID,playbackContext:{contentPlaybackContext:{signatureTimestamp:sts,html5Preference:'HTML5_PREF_WANTS'}},serviceIntegrityDimensions:{poToken:pot},contentCheckOk:true,racyCheckOk:true})" +
+                    "}).then(function(r){return r.json();}).then(function(j){" +
+                        "var sd=j&&j.streamingData;" +
+                        "var isLv=!!(j&&j.videoDetails&&(j.videoDetails.isLiveContent||j.videoDetails.isLive));" +
+                        "var af=sd&&sd.adaptiveFormats;" +
+                        "var hasVodAf=!!(af&&af.some(function(f){return f&&f.url&&rngOf(f.initRange)&&rngOf(f.indexRange);}));" +
+                        "if(sd&&sd.hlsManifestUrl&&(isLv||!hasVodAf)){" +
+                            "logP('mweb live/hls ok');sendPlay(sd.hlsManifestUrl,{'User-Agent':navigator.userAgent,'Origin':'https://m.youtube.com','Referer':'https://m.youtube.com/'});return;" +
+                        "}" +
+                        "if(sd&&hasVodAf){" +
+                            "logP('mweb pr ok af='+af.length);" +
+                            "pendingPr=JSON.parse(JSON.stringify(j));" +
+                            "delete j.streamingData.serverAbrStreamingUrl;" +
+                            "delete j.streamingData.formats;" +
+                            "mp.loadVideoByPlayerVars({raw_player_response:j,video_id:VID});" +
+                        "}else if(sd&&sd.dashManifestUrl){" +
+                            "logP('mweb dashUrl ok');sendPlay(sd.dashManifestUrl,{'User-Agent':navigator.userAgent,'Origin':'https://m.youtube.com','Referer':'https://m.youtube.com/'});" +
+                        "}else{logP('mweb pr empty st='+(j&&j.playabilityStatus&&j.playabilityStatus.status||'')+' af='+(af?af.length:0));if(FB_URL)sendPlay(FB_URL,FB_HDR);}" +
+                    "}).catch(function(e){logP('mweb pr err '+e);if(FB_URL)sendPlay(FB_URL,FB_HDR);});" +
+                "}" +
+            "}" +
+            "var elapsedTotal=Date.now()-t0,elapsedReady=tReady?(Date.now()-tReady):0;" +
+            "if(((tReady&&elapsedReady>10000)||elapsedTotal>25000)&&!sent&&FB_URL){" +
+                "logP('timeout fallback pot='+(pot?pot.length:0)+' trig='+triggered);" +
+                "clearInterval(tm);sendPlay(FB_URL,FB_HDR);" +
+            "}" +
+        "},150);" +
+    "})();";
+}
+
+
+
 function parseDetailResponse(html, apiUrl, datasend) {
     try { console.log("[thieunhi] >>> parseDetailResponse() url=" + apiUrl + " datasend=" + datasend); } catch (e) {}
 
@@ -1497,43 +1723,34 @@ function parseDetailResponse(html, apiUrl, datasend) {
     if (_ytv) {
         var _api = ytApi();
         if (!_api) {
-            ctLog("ytvideo: resolver chưa nạp → fallback embed");
-            return JSON.stringify({
-                url: "https://www.youtube-nocookie.com/embed/" + _ytv[1] + "?autoplay=1&rel=0&playsinline=1&modestbranding=1",
-                mimeType: "", isEmbed: true, sniffer: true, headers: {}, subtitles: []
-            });
+            ctLog("ytvideo: resolver chưa nạp → WebView sniffer m.youtube");
+            return JSON.stringify(buildYoutubeSniffer(_ytv[1]));
         }
         try {
             var _st = _api.resolve(_ytv[1]);
-            if (_st && _st.url) {
+            if (_st && _st.url && _st.isEmbed !== true) {
                 ctLog("ytvideo " + _ytv[1] + " ok mime=" + (_st.mimeType || "?"));
                 return JSON.stringify({
                     url: _st.url,
                     mimeType: _st.mimeType !== undefined ? _st.mimeType : "video/mp4",
-                    isEmbed: _st.isEmbed === true,
+                    isEmbed: false,
                     sniffer: _st.sniffer !== false,
                     backgroundWebView: _st.backgroundWebView === true,
                     headers: _st.headers || {},
                     subtitles: []
                 });
             }
-            ctLog("ytvideo " + _ytv[1] + " resolve null → embed");
+            ctLog("ytvideo " + _ytv[1] + " resolver không có direct → WebView sniffer m.youtube");
         } catch (eYtv) { ctLog("ytvideo resolve err: " + (eYtv && eYtv.message || eYtv)); }
-        return JSON.stringify({
-            url: "https://www.youtube-nocookie.com/embed/" + _ytv[1] + "?autoplay=1&rel=0&playsinline=1&modestbranding=1",
-            mimeType: "", isEmbed: true, sniffer: true, headers: {}, subtitles: []
-        });
+        return JSON.stringify(buildYoutubeSniffer(_ytv[1]));
     }
 
     /* An toàn: URL YouTube lọt xuống đây (không bóc được id) → embed, KHÔNG gọi FPT */
     if (/youtube\.com|youtu\.be|googlevideo\.com/i.test(String(apiUrl || ""))) {
         var _yid2 = (String(apiUrl).match(/([A-Za-z0-9_-]{11})/) || [])[1] || "";
         if (_yid2) {
-            ctLog("youtube url không bóc được id chuẩn → embed " + _yid2);
-            return JSON.stringify({
-                url: "https://www.youtube-nocookie.com/embed/" + _yid2 + "?autoplay=1&rel=0&playsinline=1&modestbranding=1",
-                mimeType: "", isEmbed: true, sniffer: true, headers: {}, subtitles: []
-            });
+            ctLog("youtube url không bóc được id chuẩn → WebView sniffer m.youtube " + _yid2);
+            return JSON.stringify(buildYoutubeSniffer(_yid2));
         }
     }
 

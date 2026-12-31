@@ -775,7 +775,7 @@
     {
       "id": "thieunhi",
       "name": "Thiếu Nhi [ANIME]",
-      "version": "1.4.5",
+      "version": "1.4.7",
       "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/thieunhi.png",
       "isVip": true,
       "source": "movie",
@@ -812,6 +812,21 @@
       "baseUrl": "https://tutien.com.vn",
       "playerType": "exoplayer",
       "isAdult": false
+    },
+    {
+      "id": "tvlive",
+      "name": "VAX TV Live",
+      "version": "1.0.9",
+      "type": "VIDEO",
+      "description": "JS đã xác minh từ log GomHet 306 và GET công khai ngày 30/12/2026.",
+      "author": "Alokillgtv",
+      "baseUrl": "https://freem3u.xyz",
+      "iconUrl": "https://vaxplugin.alokillgtv.workers.dev/img/icon2/tvlive.png",
+      "playerType": "exoplayer",
+      "isVip": false,
+      "isAdult": false,
+      "source": "movie",
+      "scriptUrl": "https://raw.githubusercontent.com/test2623/plugins/refs/heads/main/plugins/movie/tvlive.js"
     },
     {
       "id": "vicdn",

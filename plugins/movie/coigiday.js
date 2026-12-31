@@ -7,6 +7,8 @@
 BASEURL = "https://coigiday.xyz";
 BASESOURCE = "";
 var D1_API = "https://data.drivepcthuan.workers.dev";
+var YT_RESOLVER_URL = "https://vaxplugins.alokillgtv05.workers.dev/PluginsV2/movie/yt_resolver.js?v=4";
+var _ytDirectApi = null, _ytDirectFailed = false;
 
 function getManifest() {
     return JSON.stringify({
@@ -192,7 +194,23 @@ function ytvipVideoId(value) { var s = String(value || ""), m = s.match(/(?:yout
 function ytvipFetchVisitorData(id) { try { var r = ytvipHttp("https://www.youtube.com/watch?v=" + encodeURIComponent(id), { method: "GET", headers: { "User-Agent": "Mozilla/5.0", "Accept-Language": "en-US,en;q=0.9" } }); var m = String(r && r.body || "").match(/"visitorData":"([^"]+)/); return m ? m[1] : ""; } catch (e) { return ""; } }
 function ytvipPlayer(c, id, visitor) { var url = "https://www.youtube.com/youtubei/v1/player?key=" + c.key + "&prettyPrint=false", h = { "Content-Type": "application/json", "Accept": "application/json", "User-Agent": c.ua, "X-YouTube-Client-Name": c.nameId, "X-YouTube-Client-Version": c.version, "Origin": "https://www.youtube.com", "Referer": "https://www.youtube.com/" }; if (visitor) h["X-Goog-Visitor-Id"] = visitor; try { var r = ytvipHttp(url, { method: "POST", headers: h, body: JSON.stringify({ context: { client: c.client }, videoId: id, contentCheckOk: true, racyCheckOk: true }) }); return r ? JSON.parse(String(r.body || r).replace(/^\uFEFF/, "")) : null; } catch (e) { return null; } }
 function ytvipPickStream(data, c) { var sd = data && data.streamingData, list = sd && sd.formats || [], best = null, score = -1; if (sd && sd.hlsManifestUrl) return { url: sd.hlsManifestUrl, mimeType: "application/x-mpegURL", isEmbed: false, sniffer: true, headers: { "User-Agent": c.ua, "Referer": "https://www.youtube.com/", "Origin": "https://www.youtube.com" }, kind: "hls" }; for (var i = 0; i < list.length; i++) { var f = list[i], mime = String(f && f.mimeType || ""); if (!f || !f.url || mime.indexOf("video/mp4") !== 0 || !(f.audioQuality || f.audioChannels || /mp4a|opus/i.test(mime) || f.itag === 18 || f.itag === 22)) continue; var h = parseInt(f.height, 10) || parseInt(String(f.qualityLabel || ""), 10) || 0, n = h * 1000000 + (parseInt(f.averageBitrate || f.bitrate, 10) || 0); if (n > score) { score = n; best = f; } } return best ? { url: best.url, mimeType: "video/mp4", isEmbed: false, sniffer: true, headers: { "User-Agent": c.ua, "Referer": "https://www.youtube.com/", "Origin": "https://www.youtube.com" }, kind: "progressive" } : null; }
-function ytvipResolve(videoId) { videoId = ytvipVideoId(videoId) || String(videoId || ""); if (!videoId) return null; var now = Date.now(), old = YTVIP_CACHE[videoId]; if (old && now - old.ts < 600000) return old.stream || null; var visitor = ytvipFetchVisitorData(videoId), stream = null; for (var i = 0; i < YTVIP_CLIENTS.length && !stream; i++) { var c = YTVIP_CLIENTS[i], data = ytvipPlayer(c, videoId, i === 0 ? visitor : ""); stream = ytvipPickStream(data, c); } YTVIP_CACHE[videoId] = { ts: now, stream: stream }; return stream; }
+
+function ytDirectApi() {
+    if (_ytDirectApi) return _ytDirectApi;
+    if (_ytDirectFailed) return null;
+    try {
+        var r = ytvipHttp(YT_RESOLVER_URL, { headers: { "User-Agent": "Mozilla/5.0", "Accept": "application/javascript,*/*" }, timeout: 20000 });
+        var code = r && typeof r === "object" ? String(r.body || "") : String(r || "");
+        if (code && code.length > 5000) {
+            var api = new Function(code)();
+            if (api && typeof api.resolve === "function") { _ytDirectApi = api; return _ytDirectApi; }
+        }
+    } catch (e) {}
+    _ytDirectFailed = true;
+    return null;
+}
+
+function ytvipResolve(videoId) { videoId = ytvipVideoId(videoId) || String(videoId || ""); if (!videoId) return null; var da = ytDirectApi(); if (da) { var ds = da.resolve(videoId); if (ds && ds.url) return ds; } var now = Date.now(), old = YTVIP_CACHE[videoId]; if (old && now - old.ts < 600000) return old.stream || null; var visitor = ytvipFetchVisitorData(videoId), stream = null; for (var i = 0; i < YTVIP_CLIENTS.length && !stream; i++) { var c = YTVIP_CLIENTS[i], data = ytvipPlayer(c, videoId, i === 0 ? visitor : ""); stream = ytvipPickStream(data, c); } YTVIP_CACHE[videoId] = { ts: now, stream: stream }; return stream; }
 
 function parseDetailResponse(htmlResponse, fallbackUrl, datasend) {
     console.log("[CoiGiDay] parseDetailResponse fallbackUrl: " + fallbackUrl);

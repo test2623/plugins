@@ -10,6 +10,8 @@ var D1_API = "https://data.drivepcthuan.workers.dev";
 var CUSTOMJS_URL = "https://vaxplugin.alokillgtv02.workers.dev/youtube/custom.js";
 var YT_TRENDING_URL = "https://youtube.alokillgtv02.workers.dev/?chart=trending&version=1&page=1";
 var UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+var YT_RESOLVER_URL = "https://vaxplugins.alokillgtv05.workers.dev/PluginsV2/movie/yt_resolver.js?v=4";
+var _ytDirectApi = null, _ytDirectFailed = false;
 
 function getManifest() {
     return JSON.stringify({
@@ -249,7 +251,25 @@ function ytvipPickStream(sd, c) {
     });
     return best ? { url: best.url, mimeType: "video/mp4", isEmbed: false, headers: { "User-Agent": c.ua, "Referer": "https://www.youtube.com/" } } : null;
 }
+
+function ytDirectApi() {
+    if (_ytDirectApi) return _ytDirectApi;
+    if (_ytDirectFailed) return null;
+    try {
+        var r = ytvipHttp(YT_RESOLVER_URL, { headers: { "User-Agent": UA, "Accept": "application/javascript,*/*" }, timeout: 20000 });
+        var code = r && typeof r === "object" ? String(r.body || "") : String(r || "");
+        if (code && code.length > 5000) {
+            var api = new Function(code)();
+            if (api && typeof api.resolve === "function") { _ytDirectApi = api; return _ytDirectApi; }
+        }
+    } catch (e) {}
+    _ytDirectFailed = true;
+    return null;
+}
+
 function ytvipResolve(videoId) {
+    var da = ytDirectApi();
+    if (da) { var ds = da.resolve(videoId); if (ds && ds.url) return ds; }
     var cached = YTVIP_CACHE[videoId], now = Date.now();
     if (cached && now - cached.ts < 600000) return cached.stream;
     var visitor = ytvipFetchVisitorData(videoId), stream = null, data;

@@ -600,7 +600,17 @@ function parseDetailResponse(html, apiUrl, datasend) {
   else if (ext === "ts") mime = "video/mp2t";
 
   if (direct) {
-    console.log("✓ direct:", direct.slice(0, 80) + "…");
+    /* XEM14 dùng /remux (MP4) thay vì /download (MKV) cho ExoPlayer.
+       /download trả file MKV 20GB, CDN đóng kết nối giữa chừng → EOFException.
+       Cùng token /x/<id>/download đổi sang /remux là server trả MP4 ổn định. */
+    var remux = direct.replace(/\/download(\?|$)/i, "/remux$1");
+    if (remux !== direct) {
+      direct = remux;
+      mime = "video/mp4";
+      console.log("✓ remux:", direct.slice(0, 80) + "…");
+    } else {
+      console.log("✓ direct:", direct.slice(0, 80) + "…");
+    }
     console.log("✓ mime:", mime);
     return JSON.stringify({
       url: direct,

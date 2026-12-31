@@ -1,7 +1,7 @@
 {
   "snapshotDate": "2026-12-15",
   "variant": "private",
-  "pluginCount": 129,
+  "pluginCount": 130,
   "files": [
     {
       "file": "plugins/movie/4kav.js",
@@ -41,7 +41,7 @@
     },
     {
       "file": "plugins/movie/asupnimer.js",
-      "sha256": "f2557745c51fcd67d77d11405de3413ed73a7d231f48e8335a3264aa2fa07129",
+      "sha256": "fbf91e559ebc41bd75145505272c251747a9ad9b9a30e089586debf642912fd9",
       "bytes": 24303,
       "publicCopyChanged": false
     },
@@ -83,8 +83,8 @@
     },
     {
       "file": "plugins/movie/coigiday.js",
-      "sha256": "9c4c9a7c979804523bf9216dd94c22af34bccb10be6acf9a779c680817dc2804",
-      "bytes": 31542,
+      "sha256": "3e3f4288cfaed1325159842762385ab52fe00cbc9f309879cd16016bd8125786",
+      "bytes": 32408,
       "publicCopyChanged": false
     },
     {
@@ -209,8 +209,8 @@
     },
     {
       "file": "plugins/movie/langlangson.js",
-      "sha256": "95c327b062f68d0e2da530d961cbbb80f38615661a244d0f75b6f8c8e23598be",
-      "bytes": 38122,
+      "sha256": "9456660a13f6ad2b9526aa2672f79578101d1fc74018340fa3b8acfe04c6f4a3",
+      "bytes": 38985,
       "publicCopyChanged": false
     },
     {
@@ -341,8 +341,8 @@
     },
     {
       "file": "plugins/movie/thieunhi.js",
-      "sha256": "e00b46b32f334ea7b398a2d7891c67aa34f6a2e4152efb70ae220b13f445fdb4",
-      "bytes": 75981,
+      "sha256": "57a31165fc436a902e914d34df77bcf769493b51f8c1531a68c2d8ca17f3514f",
+      "bytes": 91237,
       "publicCopyChanged": false
     },
     {
@@ -355,6 +355,12 @@
       "file": "plugins/movie/tutientv.js",
       "sha256": "419bc6b8832f316267f089326e02c94aa5bbcb8b2cd35f86ad122eb72f761f08",
       "bytes": 15996,
+      "publicCopyChanged": false
+    },
+    {
+      "file": "plugins/movie/tvlive.js",
+      "sha256": "b3c6e4d956800f0d6d91989406466cdc72e9f25120e767a221e7aee320f8dc1f",
+      "bytes": 69730,
       "publicCopyChanged": false
     },
     {
@@ -377,8 +383,8 @@
     },
     {
       "file": "plugins/movie/xem20.js",
-      "sha256": "2ea7b2f46cd47d3193e09c3daf70a6005c4dc5ba9b097dc5a766ed58eaa19c3d",
-      "bytes": 24308,
+      "sha256": "e7fdec32826d350ccfb860d0871f9ca58cd8bf083705503ce8d4172fb7520e01",
+      "bytes": 24791,
       "publicCopyChanged": false
     },
     {
